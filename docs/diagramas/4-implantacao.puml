@@ -1,0 +1,37 @@
+@startuml 4-implantacao
+!include <C4/C4_Deployment>
+LAYOUT_TOP_DOWN()
+title Implantação – produção sugerida (GCP, região southamerica-east1)
+
+Deployment_Node(gcp, "Google Cloud", "southamerica-east1") {
+  Deployment_Node(borda, "Borda", "Cloud Load Balancing + Cloud Armor (WAF) / Apigee") {
+    Container(lb, "Balanceador / gateway", "HTTPS", "TLS, limite de requisições, health check")
+  }
+  Deployment_Node(runLanc, "Cloud Run – lançamentos", "mín. 2 instâncias") {
+    Container(apiLanc, "API de Lançamentos", "ASP.NET Core 8")
+  }
+  Deployment_Node(runCons, "Cloud Run – consolidado", "mín. 2 instâncias") {
+    Container(apiCons, "API de Consolidado", "ASP.NET Core 8")
+  }
+  Deployment_Node(runWorker, "Cloud Run – consolidador", "1 a N instâncias, sempre ativo") {
+    Container(worker, "Consolidador", ".NET 8 Worker")
+  }
+  Deployment_Node(msg, "Mensageria", "RabbitMQ gerenciado ou Pub/Sub") {
+    ContainerQueue(fila, "Fila de eventos", "LancamentoRegistrado + DLQ")
+  }
+  Deployment_Node(sql, "Cloud SQL for PostgreSQL", "HA regional (primária + failover)") {
+    ContainerDb(dbLanc, "lancamentos", "PostgreSQL")
+    ContainerDb(dbCons, "consolidado", "PostgreSQL")
+  }
+}
+
+Rel(lb, apiLanc, "Distribui", "HTTPS")
+Rel(lb, apiCons, "Distribui", "HTTPS")
+Rel(apiLanc, dbLanc, "SQL")
+Rel(apiLanc, fila, "AMQP")
+Rel(fila, worker, "AMQP")
+Rel(worker, dbCons, "SQL")
+Rel(apiCons, dbCons, "SQL")
+
+SHOW_LEGEND()
+@enduml

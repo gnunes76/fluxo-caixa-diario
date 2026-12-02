@@ -1,0 +1,15 @@
+@startuml 1-contexto
+!include <C4/C4_Context>
+LAYOUT_TOP_DOWN()
+title Nível 1 – Contexto do Sistema: Fluxo de Caixa Diário
+
+Person(comerciante, "Comerciante", "Registra débitos e créditos e acompanha o saldo do dia.")
+System(fluxo, "Fluxo de Caixa", "Registra lançamentos e consolida o saldo diário.")
+System_Ext(idp, "Provedor de identidade", "Autentica o comerciante e emite tokens OAuth2/OIDC.")
+
+Rel(comerciante, fluxo, "Lança débitos e créditos; consulta o saldo diário", "HTTPS/JSON")
+Rel_L(comerciante, idp, "Autentica-se", "OIDC")
+Rel(fluxo, idp, "Obtém chaves públicas para validar tokens", "OIDC/HTTPS")
+
+SHOW_LEGEND()
+@enduml
