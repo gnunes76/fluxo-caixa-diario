@@ -1,0 +1,73 @@
+# Ambiente completo local: docker compose up --build
+x-dotnet: &dotnet
+  restart: unless-stopped
+  environment: &env
+    ASPNETCORE_ENVIRONMENT: Development
+    ConnectionStrings__Lancamentos: Host=postgres;Database=lancamentos;Username=fluxo;Password=fluxo
+    ConnectionStrings__Consolidado: Host=postgres;Database=consolidado;Username=fluxo;Password=fluxo
+    RabbitMq__Uri: amqp://guest:guest@rabbitmq:5672
+    Jwt__Issuer: fluxo-caixa-dev
+    Jwt__Audience: fluxo-caixa-api
+    Jwt__ChaveDev: chave-local-de-desenvolvimento-com-mais-de-32-caracteres
+  depends_on:
+    postgres: { condition: service_healthy }
+    rabbitmq: { condition: service_healthy }
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: fluxo
+      POSTGRES_PASSWORD: fluxo
+    volumes:
+      - ./infra/db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    ports: ["5432:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fluxo"]
+      interval: 5s
+      retries: 10
+
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    ports: ["15672:15672"]   # painel: http://localhost:15672 (guest/guest)
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      retries: 10
+
+  lancamentos-api:
+    <<: *dotnet
+    build: { context: ., dockerfile: infra/Dockerfile, args: { PROJETO: FluxoCaixa.Lancamentos.Api } }
+    deploy: { replicas: 2 }
+
+  consolidado-api:
+    <<: *dotnet
+    build: { context: ., dockerfile: infra/Dockerfile, args: { PROJETO: FluxoCaixa.Consolidado.Api } }
+    deploy: { replicas: 2 }
+
+  consolidador:
+    <<: *dotnet
+    build: { context: ., dockerfile: infra/Dockerfile, args: { PROJETO: FluxoCaixa.Consolidado.Worker } }
+    deploy: { replicas: 2 }
+
+  balanceador:
+    image: nginx:1.27-alpine
+    volumes:
+      - ./infra/nginx.conf:/etc/nginx/nginx.conf:ro
+    ports:
+      - "8080:8080"   # API de Lançamentos
+      - "8081:8081"   # API de Consolidado
+    depends_on: [lancamentos-api, consolidado-api]
+    restart: unless-stopped
+
+  # Teste de carga (só quando pedido): docker compose --profile carga run --rm k6
+  k6:
+    image: grafana/k6:latest
+    profiles: ["carga"]
+    volumes:
+      - ./infra/k6:/scripts:ro
+    environment:
+      LANCAMENTOS_URL: http://balanceador:8080
+      CONSOLIDADO_URL: http://balanceador:8081
+    command: run /scripts/carga-consolidado.js
+    depends_on: [balanceador]
