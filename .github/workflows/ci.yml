@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build-e-testes:
+    name: Build e testes unitários
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - run: dotnet restore
+      - run: dotnet build --no-restore -c Release
+      - run: dotnet test --no-build -c Release --logger "console;verbosity=normal"
+
+  integracao:
+    name: Ambiente completo, resiliência e carga
+    needs: build-e-testes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Subir o ambiente (2 instâncias de cada serviço + balanceador)
+        run: docker compose up --build -d
+      - name: Aguardar os serviços
+        run: |
+          for i in $(seq 1 60); do
+            if curl -sf http://localhost:8080/health && curl -sf http://localhost:8081/health; then exit 0; fi
+            sleep 3
+          done
+          echo "Serviços não ficaram saudáveis"; exit 1
+      - name: Teste de resiliência (consolidado fora, lançamentos continua)
+        shell: pwsh
+        run: ./scripts/teste-resiliencia.ps1
+      - name: Teste de carga (50 req/s, perda máxima de 5%)
+        run: docker compose --profile carga run --rm k6
+      - name: Logs em caso de falha
+        if: failure()
+        run: docker compose logs --no-color --tail=200

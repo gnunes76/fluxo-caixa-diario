@@ -1,0 +1,14 @@
+{
+  "name": "Fluxo de Caixa Diário",
+  "image": "mcr.microsoft.com/devcontainers/dotnet:1-8.0",
+  "features": {
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {},
+    "ghcr.io/devcontainers/features/powershell:1": {}
+  },
+  "forwardPorts": [8080, 8081, 15672],
+  "customizations": {
+    "vscode": {
+      "extensions": ["ms-dotnettools.csdevkit", "jebbs.plantuml"]
+    }
+  }
+}
