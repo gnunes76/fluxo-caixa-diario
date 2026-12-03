@@ -16,7 +16,7 @@ Um comerciante precisa controlar o fluxo de caixa diário com lançamentos (déb
 |---|---|---|
 | RF01 | Registrar um lançamento de **crédito** ou **débito** com valor, data de competência e descrição. | Lançamentos |
 | RF02 | Consultar um lançamento pelo identificador e listar os lançamentos de um dia. | Lançamentos |
-| RF03 | Lançamento registrado é **imutável**: correção é feita com um lançamento de estorno (débito ↔ crédito), como em contabilidade. | Lançamentos |
+| RF03 | Lançamento registrado é **imutável**: correção é feita por **estorno** – lançamento do tipo oposto, mesmo valor e mesma data de competência, ligado ao original; cada lançamento pode ser estornado uma única vez e um estorno não pode ser estornado. | Lançamentos |
 | RF04 | Consolidar, por comerciante e por dia, o total de créditos, o total de débitos e o saldo do dia (créditos − débitos). | Consolidado |
 | RF05 | Consultar o saldo diário consolidado de uma data. | Consolidado |
 | RF06 | Cada comerciante só enxerga os próprios lançamentos e saldos (identificado pelo token). | Ambos |

@@ -8,20 +8,24 @@ ContainerDb(dbLanc, "Banco de Lançamentos", "PostgreSQL", "lancamento, outbox")
 ContainerQueue(fila, "Fila de eventos", "RabbitMQ")
 
 Container_Boundary(api, "API de Lançamentos") {
-  Component(endpoints, "Endpoints de lançamentos", "ASP.NET Core minimal API", "POST /lancamentos, GET /lancamentos/{id}, GET /lancamentos?data=")
+  Component(endpoints, "Endpoints", "ASP.NET Core minimal API", "POST /lancamentos, POST /lancamentos/{id}/estorno, GET /lancamentos")
   Component(auth, "Autenticação JWT", "JwtBearer", "Valida o token e extrai o comercianteId (sub).")
-  Component(dominio, "Lancamento", "Regra de domínio", "Valida valor, tipo, data e descrição; cria o evento.")
-  Component(repo, "Repositório de lançamentos", "Dapper", "Grava lançamento + outbox numa transação.")
-  Component(publicador, "Publicador do outbox", "BackgroundService", "Lê pendentes (SKIP LOCKED), publica com confirmação, marca como publicado.")
+  Component(servico, "ServicoLancamentos", "Serviço de aplicação", "Casos de uso: registrar e estornar.")
+  Component(dominio, "Lancamento + Dinheiro", "Domínio (entidade e value object)", "Regras: valor, data, descrição, estorno único.")
+  Component(repo, "IRepositorioLancamentos", "Dapper", "Grava lançamento + outbox numa transação.")
+  Component(publicador, "PublicadorOutbox", "BackgroundService", "Lê pendentes (SKIP LOCKED) e marca como publicados.")
+  Component(envio, "IEnvioDeEventos", "RabbitMQ.Client", "Publica com confirmação do broker.")
 }
 
 Rel(comerciante, endpoints, "Usa", "HTTPS/JSON")
 Rel(endpoints, auth, "Exige token válido")
-Rel(endpoints, dominio, "Cria e valida")
-Rel(endpoints, repo, "Persiste")
+Rel(endpoints, servico, "Chama o caso de uso")
+Rel(servico, dominio, "Cria, valida e estorna")
+Rel(servico, repo, "Persiste")
 Rel(repo, dbLanc, "INSERT lancamento + outbox", "SQL")
 Rel(publicador, dbLanc, "Lê e marca pendentes", "SQL")
-Rel(publicador, fila, "Publica LancamentoRegistrado", "AMQP")
+Rel(publicador, envio, "Entrega o lote")
+Rel(envio, fila, "Publica LancamentoRegistrado", "AMQP")
 
 SHOW_LEGEND()
 @enduml

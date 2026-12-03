@@ -14,7 +14,7 @@ Solução para o desafio de arquitetura de soluções: um comerciante registra *
 | [3. Arquitetura](docs/03-arquitetura.md) | Visões de negócio, dados, aplicação e tecnologia; diagramas C4; escalabilidade, resiliência, segurança, observabilidade |
 | [4. Custos](docs/04-custos.md) | Estimativa de infraestrutura e licenças |
 | [5. Transição e evolução](docs/05-evolucao.md) | Arquitetura de transição, melhorias, trade-offs |
-| [Decisões (ADRs)](docs/adr/README.md) | Cada escolha com alternativas e consequências |
+| [Decisões (ADRs)](docs/adr/README.md) | Cada escolha com alternativas e consequências (inclui como DDD e SOLID foram aplicados) |
 
 ## Como os requisitos centrais são atendidos
 | Requisito do enunciado | Solução | Como verificar |
@@ -37,6 +37,8 @@ A cada push, o GitHub Actions ([ci.yml](.github/workflows/ci.yml)) compila, roda
 ```bash
 docker compose up --build -d
 ```
+
+> Se você já tinha subido uma versão anterior, recrie o banco para pegar o esquema novo: `docker compose down -v` antes do `up`.
 
 Sobem: PostgreSQL, RabbitMQ, **2 instâncias** de cada API, **2 consolidadores** e o balanceador Nginx.
 
@@ -65,6 +67,7 @@ Invoke-RestMethod http://localhost:8081/consolidado/$hoje -Headers $h
 | Serviço | Método e rota | Descrição |
 |---|---|---|
 | Lançamentos | `POST /lancamentos` | Registra crédito ou débito (`tipo`, `valor`, `dataCompetencia`, `descricao`) |
+| Lançamentos | `POST /lancamentos/{id}/estorno` | Estorna um lançamento (cria o oposto, ligado ao original; uma vez só) |
 | Lançamentos | `GET /lancamentos/{id}` | Consulta um lançamento |
 | Lançamentos | `GET /lancamentos?data=AAAA-MM-DD` | Lista os lançamentos do dia |
 | Consolidado | `GET /consolidado/{AAAA-MM-DD}` | Saldo do dia: créditos, débitos, saldo, quantidade |
@@ -77,7 +80,7 @@ docker run --rm -v "${PWD}:/src" -w /src mcr.microsoft.com/dotnet/sdk:8.0 dotnet
 # ou, com o .NET 8 SDK instalado:
 dotnet test
 
-# Resiliência (derruba o consolidado, lança, sobe de novo e confere o saldo):
+# Resiliência (derruba o consolidado, lança, sobe de novo, confere o saldo e testa o estorno):
 pwsh ./scripts/teste-resiliencia.ps1
 
 # Carga (50 req/s por 60 s no consolidado):
@@ -92,7 +95,8 @@ docker compose --profile carga run --rm k6
 ```
 src/
   FluxoCaixa.Comum/              contrato do evento, topologia da fila, autenticação JWT
-  FluxoCaixa.Lancamentos.Api/    API de escrita + publicador do outbox
+  FluxoCaixa.Lancamentos.Api/    API de escrita: Dominio (Lancamento, Dinheiro), Aplicacao (casos de uso),
+                                 Dados (repositório + outbox), Mensageria (publicador e envio)
   FluxoCaixa.Consolidado.Worker/ consumidor idempotente que monta o saldo
   FluxoCaixa.Consolidado.Api/    API de leitura do saldo
 tests/FluxoCaixa.Testes/         testes unitários (xUnit)
