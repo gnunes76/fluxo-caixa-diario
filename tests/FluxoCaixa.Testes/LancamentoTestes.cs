@@ -19,7 +19,7 @@ public class LancamentoTestes
 
         Assert.Empty(erros);
         Assert.NotNull(l);
-        Assert.Equal(150.75m, l!.Valor);
+        Assert.Equal(150.75m, l!.Valor.Montante);
         Assert.Equal("comerciante-1", l.ComercianteId);
     }
 
@@ -65,5 +65,31 @@ public class LancamentoTestes
         Assert.Equal(42m, evento.Valor);
         Assert.NotEqual(Guid.Empty, evento.EventId);
         Assert.NotEqual(l.Id, evento.EventId);
+    }
+
+    [Fact]
+    public void Estorno_inverte_o_tipo_mantem_valor_e_data_e_aponta_o_original()
+    {
+        var (credito, _) = Criar(valor: 100m, tipo: TipoLancamento.Credito);
+        var (estorno, erros) = credito!.Estornar(Agora.AddMinutes(5));
+
+        Assert.Empty(erros);
+        Assert.Equal(TipoLancamento.Debito, estorno!.Tipo);
+        Assert.Equal(credito.Valor, estorno.Valor);
+        Assert.Equal(credito.DataCompetencia, estorno.DataCompetencia);
+        Assert.Equal(credito.Id, estorno.EstornoDe);
+        Assert.True(estorno.EhEstorno);
+        Assert.NotEqual(credito.Id, estorno.Id);
+    }
+
+    [Fact]
+    public void Estorno_de_estorno_e_rejeitado()
+    {
+        var (debito, _) = Criar(tipo: TipoLancamento.Debito);
+        var (estorno, _) = debito!.Estornar(Agora);
+        var (estornoDoEstorno, erros) = estorno!.Estornar(Agora);
+
+        Assert.Null(estornoDoEstorno);
+        Assert.Contains(erros, e => e.Contains("não pode ser estornado"));
     }
 }

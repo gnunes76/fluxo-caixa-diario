@@ -13,9 +13,12 @@ CREATE TABLE lancamento (
     valor            numeric(18,2) NOT NULL CHECK (valor > 0),
     data_competencia date          NOT NULL,
     descricao        varchar(200),
-    criado_em        timestamptz   NOT NULL
+    criado_em        timestamptz   NOT NULL,
+    estorno_de       uuid          REFERENCES lancamento (id)  -- preenchido só nos estornos
 );
 CREATE INDEX ix_lancamento_comerciante_data ON lancamento (comerciante_id, data_competencia);
+-- Um lançamento só pode ser estornado uma vez (vale mesmo com pedidos simultâneos).
+CREATE UNIQUE INDEX ux_lancamento_estorno_de ON lancamento (estorno_de) WHERE estorno_de IS NOT NULL;
 
 -- Outbox: gravado na mesma transação do lançamento (ADR-0002).
 CREATE TABLE outbox (

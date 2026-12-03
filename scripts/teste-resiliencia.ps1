@@ -12,22 +12,22 @@ $h = @{ Authorization = "Bearer $token" }
 
 function Lancar($tipo, $valor) {
     $corpo = @{ tipo = $tipo; valor = $valor; dataCompetencia = $hoje; descricao = "teste $tipo" } | ConvertTo-Json
-    Invoke-RestMethod -Method Post -Uri "$lanc/lancamentos" -Headers $h -ContentType 'application/json' -Body $corpo | Out-Null
+    Invoke-RestMethod -Method Post -Uri "$lanc/lancamentos" -Headers $h -ContentType 'application/json' -Body $corpo
 }
 function Saldo { (Invoke-RestMethod -Uri "$cons/consolidado/$hoje" -Headers $h).saldo }
 
 $antes = Saldo
 Write-Host "1) Saldo inicial do dia: $antes"
 
-Lancar 'Credito' 100
-Lancar 'Debito' 30
+Lancar 'Credito' 100 | Out-Null
+Lancar 'Debito' 30 | Out-Null
 Start-Sleep -Seconds 8   # consistência eventual + cache de 5 s
 $depois = Saldo
 Write-Host "2) Após +100 e -30: $depois (esperado: $($antes + 70))"
 
 Write-Host "3) Derrubando o consolidador e a API de consolidado..."
 docker compose stop consolidador consolidado-api | Out-Null
-Lancar 'Credito' 50
+$credito50 = Lancar 'Credito' 50
 Write-Host "   Lançamento aceito com o consolidado FORA (HTTP 201)."
 
 Write-Host "4) Subindo de novo..."
@@ -39,3 +39,20 @@ Write-Host "5) Saldo final: $final (esperado: $($antes + 120))"
 
 if ($final -eq ($antes + 120)) { Write-Host 'OK: nenhum lançamento perdido.' -ForegroundColor Green }
 else { Write-Host 'FALHOU: saldo divergente.' -ForegroundColor Red; exit 1 }
+
+Write-Host "6) Estornando o crédito de 50 (lançado com o consolidado fora)..."
+Invoke-RestMethod -Method Post -Uri "$lanc/lancamentos/$($credito50.id)/estorno" -Headers $h | Out-Null
+Start-Sleep -Seconds 8
+$aposEstorno = Saldo
+Write-Host "   Saldo após o estorno: $aposEstorno (esperado: $($antes + 70))"
+if ($aposEstorno -ne ($antes + 70)) { Write-Host 'FALHOU: estorno não refletiu no saldo.' -ForegroundColor Red; exit 1 }
+
+Write-Host "7) Tentando estornar o mesmo lançamento de novo (deve ser recusado com 409)..."
+try {
+    Invoke-RestMethod -Method Post -Uri "$lanc/lancamentos/$($credito50.id)/estorno" -Headers $h | Out-Null
+    Write-Host 'FALHOU: segundo estorno foi aceito.' -ForegroundColor Red; exit 1
+}
+catch {
+    if ([int]$_.Exception.Response.StatusCode -ne 409) { Write-Host "FALHOU: esperado 409, veio $($_.Exception.Response.StatusCode)" -ForegroundColor Red; exit 1 }
+    Write-Host 'OK: estorno duplicado recusado (409).' -ForegroundColor Green
+}
