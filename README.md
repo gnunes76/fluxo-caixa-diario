@@ -48,6 +48,9 @@ Sobem: PostgreSQL, RabbitMQ, **2 instâncias** de cada API, **2 consolidadores**
 | http://localhost:8081/swagger | API de Consolidado (via balanceador) |
 | http://localhost:15672 | Painel do RabbitMQ (guest / guest) |
 
+### Em um servidor com Docker, sem compilar (ex.: TrueNAS)
+A cada push no `main`, o GitHub Actions publica imagens prontas em `ghcr.io/gnunes76/fluxo-caixa-*`. O arquivo [docker-compose.servidor.yml](docker-compose.servidor.yml) usa essas imagens: basta colá-lo no TrueNAS (*Apps → Discover Apps → ⋮ → Install via YAML*) ou rodar `docker compose -f docker-compose.servidor.yml up -d` em qualquer máquina com Docker. As APIs ficam nas portas **18080** (Lançamentos) e **18081** (Consolidado); o painel do RabbitMQ na **15672**.
+
 ### Exemplo de uso (PowerShell)
 ```powershell
 # 1. Token de desenvolvimento (só existe no ambiente Development)

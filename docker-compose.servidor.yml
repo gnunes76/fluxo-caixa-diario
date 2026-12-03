@@ -1,0 +1,61 @@
+# Ambiente completo a partir das imagens prontas publicadas pelo GitHub Actions (ghcr.io).
+# Não compila nada: serve para qualquer servidor com Docker, inclusive o TrueNAS (Apps → Install via YAML).
+# Uso: docker compose -f docker-compose.servidor.yml up -d
+# Portas: 18080 = API de Lançamentos, 18081 = API de Consolidado, 15672 = painel do RabbitMQ.
+x-dotnet: &dotnet
+  restart: unless-stopped
+  environment:
+    ASPNETCORE_ENVIRONMENT: Development
+    ConnectionStrings__Lancamentos: Host=postgres;Database=lancamentos;Username=fluxo;Password=fluxo
+    ConnectionStrings__Consolidado: Host=postgres;Database=consolidado;Username=fluxo;Password=fluxo
+    RabbitMq__Uri: amqp://guest:guest@rabbitmq:5672
+    Jwt__Issuer: fluxo-caixa-dev
+    Jwt__Audience: fluxo-caixa-api
+    Jwt__ChaveDev: chave-local-de-desenvolvimento-com-mais-de-32-caracteres
+  depends_on:
+    postgres: { condition: service_healthy }
+    rabbitmq: { condition: service_healthy }
+
+services:
+  postgres:
+    image: ghcr.io/gnunes76/fluxo-caixa-postgres:latest
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: fluxo
+      POSTGRES_PASSWORD: fluxo
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fluxo"]
+      interval: 5s
+      retries: 10
+
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    restart: unless-stopped
+    ports: ["15672:15672"]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      retries: 10
+
+  lancamentos-api:
+    <<: *dotnet
+    image: ghcr.io/gnunes76/fluxo-caixa-lancamentos-api:latest
+    deploy: { replicas: 2 }
+
+  consolidado-api:
+    <<: *dotnet
+    image: ghcr.io/gnunes76/fluxo-caixa-consolidado-api:latest
+    deploy: { replicas: 2 }
+
+  consolidador:
+    <<: *dotnet
+    image: ghcr.io/gnunes76/fluxo-caixa-consolidador:latest
+    deploy: { replicas: 2 }
+
+  balanceador:
+    image: ghcr.io/gnunes76/fluxo-caixa-balanceador:latest
+    restart: unless-stopped
+    ports:
+      - "18080:8080"
+      - "18081:8081"
+    depends_on: [lancamentos-api, consolidado-api]

@@ -41,3 +41,37 @@ jobs:
       - name: Logs em caso de falha
         if: failure()
         run: docker compose logs --no-color --tail=200
+
+  imagens:
+    name: Publicar imagens prontas (ghcr.io)
+    needs: integracao
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Entrar no GitHub Container Registry
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - name: Construir e publicar
+        run: |
+          set -euo pipefail
+          DONO=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
+          VERSAO="${GITHUB_SHA::7}"
+          FONTE="https://github.com/${{ github.repository }}"
+          publicar() {
+            local nome="$1"; shift
+            local img="ghcr.io/$DONO/$nome"
+            docker build --label "org.opencontainers.image.source=$FONTE" -t "$img:$VERSAO" "$@"
+            docker push "$img:$VERSAO"
+            if [ "$GITHUB_REF" = "refs/heads/main" ]; then
+              docker tag "$img:$VERSAO" "$img:latest"
+              docker push "$img:latest"
+            fi
+          }
+          publicar fluxo-caixa-lancamentos-api  -f infra/Dockerfile --build-arg PROJETO=FluxoCaixa.Lancamentos.Api .
+          publicar fluxo-caixa-consolidado-api  -f infra/Dockerfile --build-arg PROJETO=FluxoCaixa.Consolidado.Api .
+          publicar fluxo-caixa-consolidador     -f infra/Dockerfile --build-arg PROJETO=FluxoCaixa.Consolidado.Worker .
+          publicar fluxo-caixa-postgres         infra/db
+          publicar fluxo-caixa-balanceador      -f infra/Dockerfile.balanceador infra
