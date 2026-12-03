@@ -1,5 +1,5 @@
-using Dapper;
 using FluxoCaixa.Comum;
+using FluxoCaixa.Consolidado.Api;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.OpenApi.Models;
 using Npgsql;
@@ -11,6 +11,7 @@ builder.Logging.ClearProviders();
 builder.Logging.AddJsonConsole();
 
 builder.Services.AddSingleton(NpgsqlDataSource.Create(builder.Configuration.GetConnectionString("Consolidado")!));
+builder.Services.AddSingleton<IConsultaSaldos, ConsultaSaldosPostgres>();
 builder.Services.AddMemoryCache();
 builder.Services.AddAutenticacaoFluxoCaixa(builder.Configuration);
 builder.Services.AddHealthChecks();
@@ -38,39 +39,18 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
-// Leitura O(1) de um saldo já calculado + cache curto (ADR-0004).
+// Cache curto na frente da consulta (ADR-0004).
 var duracaoCache = TimeSpan.FromSeconds(builder.Configuration.GetValue("Cache:Segundos", 5));
 
-app.MapGet("/consolidado/{data}", async (DateOnly data, ClaimsPrincipal usuario, IMemoryCache cache, NpgsqlDataSource ds) =>
+app.MapGet("/consolidado/{data}", async (DateOnly data, ClaimsPrincipal usuario, IMemoryCache cache, IConsultaSaldos consulta) =>
 {
     var comercianteId = usuario.ComercianteId();
-    var saldo = await cache.GetOrCreateAsync($"{comercianteId}:{data:yyyy-MM-dd}", async entrada =>
+    var saldo = await cache.GetOrCreateAsync($"{comercianteId}:{data:yyyy-MM-dd}", entrada =>
     {
         entrada.AbsoluteExpirationRelativeToNow = duracaoCache;
-        await using var con = await ds.OpenConnectionAsync();
-        var linha = await con.QuerySingleOrDefaultAsync<SaldoLinha>("""
-            SELECT total_creditos AS TotalCreditos, total_debitos AS TotalDebitos,
-                   quantidade_lancamentos AS QuantidadeLancamentos, atualizado_em AS AtualizadoEm
-            FROM saldo_diario
-            WHERE comerciante_id = @comercianteId AND data = @data::date
-            """, new { comercianteId, data = data.ToDateTime(TimeOnly.MinValue) });
-        linha ??= new SaldoLinha();
-        return new SaldoDiarioResposta(data, linha.TotalCreditos, linha.TotalDebitos,
-            linha.TotalCreditos - linha.TotalDebitos, linha.QuantidadeLancamentos, linha.AtualizadoEm);
+        return consulta.ObterAsync(comercianteId, data);
     });
     return Results.Ok(saldo);
 }).RequireAuthorization();
 
 app.Run();
-
-public sealed class SaldoLinha
-{
-    public decimal TotalCreditos { get; set; }
-    public decimal TotalDebitos { get; set; }
-    public int QuantidadeLancamentos { get; set; }
-    public DateTime? AtualizadoEm { get; set; }
-}
-
-public sealed record SaldoDiarioResposta(
-    DateOnly Data, decimal TotalCreditos, decimal TotalDebitos, decimal Saldo,
-    int QuantidadeLancamentos, DateTime? AtualizadoEm);

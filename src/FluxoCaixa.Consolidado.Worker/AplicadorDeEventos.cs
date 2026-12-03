@@ -5,10 +5,16 @@ using Npgsql;
 
 namespace FluxoCaixa.Consolidado.Worker;
 
-/// <summary>Aplica um evento no saldo do dia, de forma idempotente (ADR-0003).</summary>
-public sealed class AplicadorDeEventos(NpgsqlDataSource dataSource)
+/// <summary>Porta de persistência da consolidação (DIP): o consumidor depende desta interface, não do PostgreSQL.</summary>
+public interface IAplicadorDeEventos
 {
     /// <returns>true se aplicou; false se o evento já tinha sido processado (reentrega).</returns>
+    bool Aplicar(LancamentoRegistrado evento);
+}
+
+/// <summary>Aplica um evento no saldo do dia, de forma idempotente (ADR-0003).</summary>
+public sealed class AplicadorDeEventos(NpgsqlDataSource dataSource) : IAplicadorDeEventos
+{
     public bool Aplicar(LancamentoRegistrado e)
     {
         using var con = dataSource.OpenConnection();

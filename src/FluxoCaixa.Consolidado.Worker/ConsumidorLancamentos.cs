@@ -1,7 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using FluxoCaixa.Comum;
-using Npgsql;
+using System.Data.Common;
 using RabbitMQ.Client;
 using RabbitMQ.Client.Events;
 
@@ -13,7 +13,7 @@ namespace FluxoCaixa.Consolidado.Worker;
 /// - Banco indisponível → devolve para a fila e espera; nada se perde.
 /// Várias instâncias podem consumir a mesma fila (a idempotência protege o saldo).
 /// </summary>
-public sealed class ConsumidorLancamentos(AplicadorDeEventos aplicador, IConfiguration cfg, ILogger<ConsumidorLancamentos> log)
+public sealed class ConsumidorLancamentos(IAplicadorDeEventos aplicador, IConfiguration cfg, ILogger<ConsumidorLancamentos> log)
     : BackgroundService
 {
     private IConnection? _conexao;
@@ -69,7 +69,7 @@ public sealed class ConsumidorLancamentos(AplicadorDeEventos aplicador, IConfigu
             log.LogInformation("Evento {EventId} do lançamento {LancamentoId}: {Resultado}",
                 evento.EventId, evento.LancamentoId, aplicado ? "aplicado" : "ignorado (já processado)");
         }
-        catch (NpgsqlException ex)
+        catch (DbException ex) // qualquer banco: indisponibilidade é transitória
         {
             log.LogWarning(ex, "Banco indisponível; evento {EventId} volta para a fila", evento.EventId);
             Thread.Sleep(TimeSpan.FromSeconds(2)); // espera simples antes de receber de novo
