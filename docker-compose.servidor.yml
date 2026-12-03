@@ -18,7 +18,7 @@ x-dotnet: &dotnet
 
 services:
   postgres:
-    image: ghcr.io/gnunes76/fluxo-caixa-postgres:latest
+    image: ghcr.io/gnunes76/fluxo-caixa-diario:postgres
     restart: unless-stopped
     environment:
       POSTGRES_USER: fluxo
@@ -39,21 +39,21 @@ services:
 
   lancamentos-api:
     <<: *dotnet
-    image: ghcr.io/gnunes76/fluxo-caixa-lancamentos-api:latest
+    image: ghcr.io/gnunes76/fluxo-caixa-diario:lancamentos-api
     deploy: { replicas: 2 }
 
   consolidado-api:
     <<: *dotnet
-    image: ghcr.io/gnunes76/fluxo-caixa-consolidado-api:latest
+    image: ghcr.io/gnunes76/fluxo-caixa-diario:consolidado-api
     deploy: { replicas: 2 }
 
   consolidador:
     <<: *dotnet
-    image: ghcr.io/gnunes76/fluxo-caixa-consolidador:latest
+    image: ghcr.io/gnunes76/fluxo-caixa-diario:consolidador
     deploy: { replicas: 2 }
 
   balanceador:
-    image: ghcr.io/gnunes76/fluxo-caixa-balanceador:latest
+    image: ghcr.io/gnunes76/fluxo-caixa-diario:balanceador
     restart: unless-stopped
     ports:
       - "18080:8080"

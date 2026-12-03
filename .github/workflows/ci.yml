@@ -60,18 +60,18 @@ jobs:
           DONO=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
           VERSAO="${GITHUB_SHA::7}"
           FONTE="https://github.com/${{ github.repository }}"
+          IMG="ghcr.io/$DONO/fluxo-caixa-diario"   # um pacote só; uma etiqueta por serviço
           publicar() {
-            local nome="$1"; shift
-            local img="ghcr.io/$DONO/$nome"
-            docker build --label "org.opencontainers.image.source=$FONTE" -t "$img:$VERSAO" "$@"
-            docker push "$img:$VERSAO"
+            local servico="$1"; shift
+            docker build --label "org.opencontainers.image.source=$FONTE" -t "$IMG:$servico-$VERSAO" "$@"
+            docker push "$IMG:$servico-$VERSAO"
             if [ "$GITHUB_REF" = "refs/heads/main" ]; then
-              docker tag "$img:$VERSAO" "$img:latest"
-              docker push "$img:latest"
+              docker tag "$IMG:$servico-$VERSAO" "$IMG:$servico"
+              docker push "$IMG:$servico"
             fi
           }
-          publicar fluxo-caixa-lancamentos-api  -f infra/Dockerfile --build-arg PROJETO=FluxoCaixa.Lancamentos.Api .
-          publicar fluxo-caixa-consolidado-api  -f infra/Dockerfile --build-arg PROJETO=FluxoCaixa.Consolidado.Api .
-          publicar fluxo-caixa-consolidador     -f infra/Dockerfile --build-arg PROJETO=FluxoCaixa.Consolidado.Worker .
-          publicar fluxo-caixa-postgres         infra/db
-          publicar fluxo-caixa-balanceador      -f infra/Dockerfile.balanceador infra
+          publicar lancamentos-api  -f infra/Dockerfile --build-arg PROJETO=FluxoCaixa.Lancamentos.Api .
+          publicar consolidado-api  -f infra/Dockerfile --build-arg PROJETO=FluxoCaixa.Consolidado.Api .
+          publicar consolidador     -f infra/Dockerfile --build-arg PROJETO=FluxoCaixa.Consolidado.Worker .
+          publicar postgres         infra/db
+          publicar balanceador      -f infra/Dockerfile.balanceador infra
