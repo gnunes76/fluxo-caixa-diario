@@ -16,16 +16,25 @@ O sistema é pequeno (dois contextos, poucas regras), mas lida com dinheiro e pr
 - `Dinheiro`: *value object* (sempre positivo, até 2 casas, igualdade por valor).
 - Estorno como operação de domínio: lançamento oposto, ligado ao original, uma única vez.
 - `ServicoLancamentos`: serviço de aplicação que orquestra os casos de uso; o domínio não conhece banco nem HTTP.
+- Consolidação com as mesmas camadas do lado de lançamentos: `ServicoConsolidacao` (aplicação) usa `CalculoSaldo` (domínio) e `IRepositorioSaldos` (dados); o consumidor da fila só traduz a mensagem e chama o serviço.
 - **Consolidação fica como projeção**, não como agregado rico: o saldo é derivado e reconstruível; a regra é uma soma (`CalculoSaldo`) aplicada de forma idempotente e atômica no banco (`ON CONFLICT ... DO UPDATE`). Modelar um agregado `SaldoDiario` carregado e salvo a cada evento só acrescentaria leitura e concorrência sem ganho de regra.
 
 **SOLID:**
 - **S:** domínio (regras), aplicação (casos de uso), dados (SQL), mensageria (envio) e endpoints (HTTP) em classes separadas.
-- **D:** fronteiras atrás de interfaces – `IRepositorioLancamentos`, `IEnvioDeEventos`, `IAplicadorDeEventos`, `IConsultaSaldos`; relógio via `TimeProvider`. A composição acontece só no `Program.cs`.
+- **D:** fronteiras atrás de interfaces – `IRepositorioLancamentos`, `IEnvioDeEventos`, `IRepositorioSaldos`, `IConsultaSaldos`; relógio via `TimeProvider`. A composição acontece só no `Program.cs`.
 - **O/L/I:** interfaces pequenas, uma por necessidade; trocar RabbitMQ por Pub/Sub é uma nova implementação de `IEnvioDeEventos`, sem alterar quem a usa.
+
+**Projeto compartilhado (`FluxoCaixa.Comum`) sem domínio – de propósito:**
+- Cada contexto tem o próprio modelo; um domínio compartilhado acoplaria Lançamentos e Consolidação (mudar um quebraria o outro).
+- O `Comum` guarda só a *linguagem publicada* (o contrato do evento `LancamentoRegistrado`) e código técnico transversal (topologia da fila e validação de JWT).
+- Evolução prevista: separar em `FluxoCaixa.Contratos` (só o evento) e `FluxoCaixa.Infra` (fila e autenticação).
+
+**API de Consolidado sem domínio – de propósito:** é o lado de leitura do CQRS; não há regra de negócio, só a consulta (`IConsultaSaldos`).
 
 ## Alternativas consideradas
 | Alternativa | Por que não |
 |---|---|
+| Um projeto por camada em cada contexto (Domain, Application, Infrastructure, Api) | O compilador garantiria a direção das dependências, mas seriam ~8 projetos a mais para um sistema deste tamanho; aqui as camadas são pastas. |
 | DDD tático completo (agregado de saldo, repositório genérico, mediator, domain events internos) | Muito código para pouca regra; mais difícil de ler e operar. |
 | Sem camadas (SQL nos endpoints) | Rápido, mas sem testes de caso de uso e com troca de tecnologia cara. |
 

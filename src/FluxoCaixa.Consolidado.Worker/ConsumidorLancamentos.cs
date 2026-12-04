@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using FluxoCaixa.Comum;
+using FluxoCaixa.Consolidado.Worker.Aplicacao;
 using System.Data.Common;
 using RabbitMQ.Client;
 using RabbitMQ.Client.Events;
@@ -13,7 +14,7 @@ namespace FluxoCaixa.Consolidado.Worker;
 /// - Banco indisponível → devolve para a fila e espera; nada se perde.
 /// Várias instâncias podem consumir a mesma fila (a idempotência protege o saldo).
 /// </summary>
-public sealed class ConsumidorLancamentos(IAplicadorDeEventos aplicador, IConfiguration cfg, ILogger<ConsumidorLancamentos> log)
+public sealed class ConsumidorLancamentos(ServicoConsolidacao consolidacao, IConfiguration cfg, ILogger<ConsumidorLancamentos> log)
     : BackgroundService
 {
     private IConnection? _conexao;
@@ -64,7 +65,7 @@ public sealed class ConsumidorLancamentos(IAplicadorDeEventos aplicador, IConfig
 
         try
         {
-            var aplicado = aplicador.Aplicar(evento);
+            var aplicado = consolidacao.Aplicar(evento);
             canal.BasicAck(msg.DeliveryTag, multiple: false);
             log.LogInformation("Evento {EventId} do lançamento {LancamentoId}: {Resultado}",
                 evento.EventId, evento.LancamentoId, aplicado ? "aplicado" : "ignorado (já processado)");

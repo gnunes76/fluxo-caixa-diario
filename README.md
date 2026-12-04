@@ -100,7 +100,8 @@ src/
   FluxoCaixa.Comum/              contrato do evento, topologia da fila, autenticação JWT
   FluxoCaixa.Lancamentos.Api/    API de escrita: Dominio (Lancamento, Dinheiro), Aplicacao (casos de uso),
                                  Dados (repositório + outbox), Mensageria (publicador e envio)
-  FluxoCaixa.Consolidado.Worker/ consumidor idempotente que monta o saldo
+  FluxoCaixa.Consolidado.Worker/ consolidador: Dominio (CalculoSaldo), Aplicacao (ServicoConsolidacao),
+                                 Dados (repositório idempotente), consumidor da fila
   FluxoCaixa.Consolidado.Api/    API de leitura do saldo
 tests/FluxoCaixa.Testes/         testes unitários (xUnit)
 infra/                           Dockerfile, Nginx, script do banco, k6
