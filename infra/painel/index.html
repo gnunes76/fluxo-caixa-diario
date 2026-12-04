@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fluxo de Caixa – painel de testes</title>
+<!--
+  Painel de testes do ambiente local (uma página, sem framework e sem build).
+  Servido pelo balanceador Nginx em /painel/. Usa só o que já existe:
+  /dev/token e /lancamentos (API de Lançamentos), /consolidado/{data} (API de Consolidado)
+  e a API do painel do RabbitMQ para contar as mensagens nas filas.
+-->
+<style>
+  :root { --borda:#d0d7de; --fundo:#f6f8fa; --ok:#1a7f37; --erro:#cf222e; --texto:#1f2328; --suave:#59636e; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.45 system-ui, "Segoe UI", sans-serif; color: var(--texto); background: #fff; }
+  header { padding: 14px 24px; border-bottom: 1px solid var(--borda); display: flex; gap: 16px; align-items: baseline; flex-wrap: wrap; }
+  header h1 { font-size: 18px; margin: 0; }
+  header span { color: var(--suave); font-size: 13px; }
+  main { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; padding: 16px 24px; }
+  section { border: 1px solid var(--borda); border-radius: 8px; padding: 14px 16px; }
+  section h2 { font-size: 15px; margin: 0 0 10px; }
+  label { display: block; font-size: 13px; color: var(--suave); margin-top: 8px; }
+  input, select, button { font: inherit; padding: 6px 8px; border: 1px solid var(--borda); border-radius: 6px; }
+  input, select { width: 100%; }
+  button { background: var(--fundo); cursor: pointer; margin-top: 10px; }
+  button:hover { background: #eaeef2; }
+  .linha { display: flex; gap: 8px; }
+  .linha > * { flex: 1; }
+  .numeros { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .numero { background: var(--fundo); border-radius: 6px; padding: 8px 10px; }
+  .numero b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
+  .numero small { color: var(--suave); }
+  .ok { color: var(--ok); } .erro { color: var(--erro); }
+  #mensagem { min-height: 1.4em; font-size: 13px; margin-top: 8px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 5px 4px; border-bottom: 1px solid var(--borda); }
+  td.valor { text-align: right; font-variant-numeric: tabular-nums; }
+  td button { margin: 0; padding: 2px 8px; font-size: 12px; }
+  .wide { grid-column: 1 / -1; }
+  .suave { color: var(--suave); font-size: 13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Fluxo de Caixa Diário – painel de testes</h1>
+  <span id="estadoToken">sem token</span>
+  <span>atualiza a cada 3 s</span>
+</header>
+<main>
+  <section>
+    <h2>1. Comerciante</h2>
+    <label for="comerciante">Identificador do comerciante</label>
+    <input id="comerciante" value="loja-1">
+    <button id="btnToken">Gerar token de desenvolvimento</button>
+    <p class="suave">O token vem de <code>/dev/token</code>, que só existe em ambiente de desenvolvimento.</p>
+  </section>
+
+  <section>
+    <h2>2. Novo lançamento</h2>
+    <div class="linha">
+      <div><label for="tipo">Tipo</label>
+        <select id="tipo"><option value="Credito">Crédito</option><option value="Debito">Débito</option></select></div>
+      <div><label for="valor">Valor (R$)</label><input id="valor" type="number" step="0.01" min="0.01" value="100.00"></div>
+    </div>
+    <label for="descricao">Descrição</label>
+    <input id="descricao" value="Venda no balcão">
+    <button id="btnLancar">Registrar lançamento</button>
+    <div id="mensagem"></div>
+  </section>
+
+  <section>
+    <h2>3. Saldo consolidado do dia</h2>
+    <label for="data">Data</label>
+    <input id="data" type="date">
+    <div class="numeros" style="margin-top:10px">
+      <div class="numero"><small>Créditos</small><b id="creditos">–</b></div>
+      <div class="numero"><small>Débitos</small><b id="debitos">–</b></div>
+      <div class="numero"><small>Saldo</small><b id="saldo">–</b></div>
+      <div class="numero"><small>Lançamentos</small><b id="quantidade">–</b></div>
+    </div>
+    <p class="suave" id="atualizado">O saldo é eventual: aparece logo depois de o consolidador processar o evento.</p>
+  </section>
+
+  <section>
+    <h2>4. Filas (RabbitMQ)</h2>
+    <div class="numeros">
+      <div class="numero"><small>Na fila</small><b id="filaMsgs">–</b></div>
+      <div class="numero"><small>Consumidores</small><b id="filaConsumidores">–</b></div>
+      <div class="numero"><small>Na fila de erros (DLQ)</small><b id="dlqMsgs">–</b></div>
+      <div class="numero"><small>Situação</small><b id="filaSituacao">–</b></div>
+    </div>
+    <p class="suave">Detalhes no painel do RabbitMQ, porta 15672.</p>
+  </section>
+
+  <section class="wide">
+    <h2>Lançamentos do dia</h2>
+    <table>
+      <thead><tr><th>Hora</th><th>Tipo</th><th>Descrição</th><th style="text-align:right">Valor</th><th></th></tr></thead>
+      <tbody id="lista"><tr><td colspan="5" class="suave">Gere o token para ver os lançamentos.</td></tr></tbody>
+    </table>
+  </section>
+</main>
+
+<script>
+  const FILA = 'consolidado.lancamentos';
+  const DLQ = 'consolidado.lancamentos.dlq';
+  const $ = id => document.getElementById(id);
+  const reais = v => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  const hojeLocal = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
+  let token = null;
+
+  $('data').value = hojeLocal();
+
+  function mensagem(texto, ok) {
+    $('mensagem').textContent = texto;
+    $('mensagem').className = ok ? 'ok' : 'erro';
+  }
+
+  async function chamar(url, opcoes = {}) {
+    const cabecalhos = { 'Content-Type': 'application/json' };
+    if (token) cabecalhos.Authorization = 'Bearer ' + token;
+    const resposta = await fetch(url, { ...opcoes, headers: cabecalhos });
+    const texto = await resposta.text();
+    let corpo = null;
+    try { corpo = texto ? JSON.parse(texto) : null; } catch { corpo = texto; }
+    return { status: resposta.status, ok: resposta.ok, corpo };
+  }
+
+  function erros(corpo) {
+    if (corpo && corpo.errors) return Object.values(corpo.errors).flat().join(' ');
+    if (corpo && corpo.erros) return corpo.erros.join(' ');
+    return '';
+  }
+
+  $('btnToken').onclick = async () => {
+    const r = await chamar('/dev/token', { method: 'POST', body: JSON.stringify({ comercianteId: $('comerciante').value.trim() }) });
+    if (r.ok && r.corpo && r.corpo.token) {
+      token = r.corpo.token;
+      $('estadoToken').textContent = 'token de ' + $('comerciante').value.trim();
+      $('estadoToken').className = 'ok';
+      atualizar();
+    } else {
+      $('estadoToken').textContent = 'falha ao gerar token (HTTP ' + r.status + ')';
+      $('estadoToken').className = 'erro';
+    }
+  };
+
+  $('btnLancar').onclick = async () => {
+    if (!token) return mensagem('Gere o token primeiro (passo 1).', false);
+    const r = await chamar('/lancamentos', { method: 'POST', body: JSON.stringify({
+      tipo: $('tipo').value, valor: Number($('valor').value), dataCompetencia: $('data').value, descricao: $('descricao').value
+    }) });
+    if (r.status === 201) mensagem('Registrado: ' + $('tipo').selectedOptions[0].text + ' de ' + reais(r.corpo.valor) + '. O saldo atualiza em instantes.', true);
+    else mensagem('Não registrado (HTTP ' + r.status + '). ' + erros(r.corpo), false);
+    atualizar();
+  };
+
+  async function estornar(id) {
+    const r = await chamar('/lancamentos/' + id + '/estorno', { method: 'POST' });
+    if (r.status === 201) mensagem('Estorno registrado.', true);
+    else if (r.status === 409) mensagem('Não estornado (409): ' + erros(r.corpo), false);
+    else mensagem('Não estornado (HTTP ' + r.status + ').', false);
+    atualizar();
+  }
+
+  async function atualizarSaldo() {
+    const r = await chamar('/painel/api/consolidado/' + $('data').value);
+    if (!r.ok) return;
+    $('creditos').textContent = reais(r.corpo.totalCreditos);
+    $('debitos').textContent = reais(r.corpo.totalDebitos);
+    $('saldo').textContent = reais(r.corpo.saldo);
+    $('quantidade').textContent = r.corpo.quantidadeLancamentos;
+    $('atualizado').textContent = r.corpo.atualizadoEm
+      ? 'Atualizado pelo consolidador às ' + new Date(r.corpo.atualizadoEm).toLocaleTimeString('pt-BR') + ' (cache de até 5 s).'
+      : 'Ainda não há saldo para este dia.';
+  }
+
+  async function atualizarLista() {
+    const r = await chamar('/lancamentos?data=' + $('data').value);
+    if (!r.ok) return;
+    const estornados = new Set(r.corpo.filter(l => l.estornoDe).map(l => l.estornoDe));
+    const corpo = $('lista');
+    corpo.textContent = '';
+    if (r.corpo.length === 0) {
+      corpo.innerHTML = '<tr><td colspan="5" class="suave">Nenhum lançamento neste dia.</td></tr>';
+      return;
+    }
+    for (const l of r.corpo.sort((a, b) => a.criadoEm < b.criadoEm ? 1 : -1)) {
+      const tr = document.createElement('tr');
+      const celula = (texto, classe) => { const td = document.createElement('td'); td.textContent = texto; if (classe) td.className = classe; tr.appendChild(td); return td; };
+      celula(new Date(l.criadoEm).toLocaleTimeString('pt-BR'));
+      celula(l.tipo === 'Credito' ? 'Crédito' : 'Débito', l.tipo === 'Credito' ? 'ok' : 'erro');
+      celula((l.estornoDe ? '[estorno] ' : '') + (l.descricao || ''));
+      celula(reais(l.valor), 'valor');
+      const acao = celula('');
+      if (!l.estornoDe && !estornados.has(l.id)) {
+        const b = document.createElement('button');
+        b.textContent = 'Estornar';
+        b.onclick = () => estornar(l.id);
+        acao.appendChild(b);
+      } else if (estornados.has(l.id)) {
+        acao.textContent = 'estornado';
+        acao.className = 'suave';
+      }
+      corpo.appendChild(tr);
+    }
+  }
+
+  async function atualizarFilas() {
+    try {
+      const r = await fetch('/painel/api/filas');
+      if (!r.ok) throw new Error();
+      const filas = await r.json();
+      const fila = filas.find(f => f.name === FILA) || {};
+      const dlq = filas.find(f => f.name === DLQ) || {};
+      $('filaMsgs').textContent = fila.messages ?? 0;
+      $('filaConsumidores').textContent = fila.consumers ?? 0;
+      $('dlqMsgs').textContent = dlq.messages ?? 0;
+      const problema = (dlq.messages || 0) > 0 || !fila.consumers;
+      $('filaSituacao').textContent = problema ? 'atenção' : 'normal';
+      $('filaSituacao').className = problema ? 'erro' : 'ok';
+    } catch {
+      $('filaSituacao').textContent = 'sem acesso';
+      $('filaSituacao').className = 'erro';
+    }
+  }
+
+  function atualizar() {
+    atualizarFilas();
+    if (token) { atualizarSaldo(); atualizarLista(); }
+  }
+
+  $('data').onchange = atualizar;
+  atualizar();
+  setInterval(atualizar, 3000);
+</script>
+</body>
+</html>

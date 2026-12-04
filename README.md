@@ -44,12 +44,13 @@ Sobem: PostgreSQL, RabbitMQ, **2 instâncias** de cada API, **2 consolidadores**
 
 | Endereço | O quê |
 |---|---|
+| http://localhost:8080/painel/ | **Painel de testes**: gera token, lança, estorna e mostra o saldo do dia e as filas, atualizando sozinho |
 | http://localhost:8080/swagger | API de Lançamentos (via balanceador) |
 | http://localhost:8081/swagger | API de Consolidado (via balanceador) |
 | http://localhost:15672 | Painel do RabbitMQ (guest / guest) |
 
 ### Em um servidor com Docker, sem compilar (ex.: TrueNAS)
-A cada push no `main`, o GitHub Actions publica imagens prontas em `ghcr.io/gnunes76/fluxo-caixa-diario` (uma etiqueta por serviço). O arquivo [docker-compose.servidor.yml](docker-compose.servidor.yml) usa essas imagens: basta colá-lo no TrueNAS (*Apps → Discover Apps → ⋮ → Install via YAML*) ou rodar `docker compose -f docker-compose.servidor.yml up -d` em qualquer máquina com Docker. As APIs ficam nas portas **18080** (Lançamentos) e **18081** (Consolidado); o painel do RabbitMQ na **15672**.
+A cada push no `main`, o GitHub Actions publica imagens prontas em `ghcr.io/gnunes76/fluxo-caixa-diario` (uma etiqueta por serviço). O arquivo [docker-compose.servidor.yml](docker-compose.servidor.yml) usa essas imagens: basta colá-lo no TrueNAS (*Apps → Discover Apps → ⋮ → Install via YAML*) ou rodar `docker compose -f docker-compose.servidor.yml up -d` em qualquer máquina com Docker. As APIs ficam nas portas **18080** (Lançamentos) e **18081** (Consolidado); o painel de testes em **18080/painel/**; o painel do RabbitMQ na **15672**.
 
 ### Exemplo de uso (PowerShell)
 ```powershell
@@ -104,7 +105,7 @@ src/
                                  Dados (repositório idempotente), consumidor da fila
   FluxoCaixa.Consolidado.Api/    API de leitura do saldo
 tests/FluxoCaixa.Testes/         testes unitários (xUnit)
-infra/                           Dockerfile, Nginx, script do banco, k6
+infra/                           Dockerfile, Nginx, painel de testes (painel/index.html), script do banco, k6
 docs/                            requisitos, arquitetura, ADRs, diagramas C4
 ```
 

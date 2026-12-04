@@ -33,6 +33,14 @@ jobs:
             sleep 3
           done
           echo "Serviços não ficaram saudáveis"; exit 1
+      - name: Painel de testes responde (página, saldo e filas pelo balanceador)
+        run: |
+          curl -sf http://localhost:8080/painel/ | grep -q "painel de testes"
+          curl -sfI http://localhost:8080/painel/ | grep -qi "content-type: text/html"
+          TOKEN=$(curl -sf -X POST http://localhost:8080/dev/token -H 'Content-Type: application/json' -d '{"comercianteId":"painel-ci"}' | sed 's/.*"token":"\([^"]*\)".*/\1/')
+          curl -sf -H "Authorization: Bearer $TOKEN" http://localhost:8080/painel/api/consolidado/$(date +%F) | grep -q '"saldo"'
+          for i in $(seq 1 20); do curl -sf http://localhost:8080/painel/api/filas | grep -q '"consolidado.lancamentos"' && exit 0; sleep 3; done
+          echo "Painel sem acesso às filas"; exit 1
       - name: Teste de resiliência (consolidado fora, lançamentos continua)
         shell: pwsh
         run: ./scripts/teste-resiliencia.ps1

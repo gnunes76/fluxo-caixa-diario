@@ -1,3 +1,4 @@
-# Nginx com a configuração do balanceador embutida (para rodar sem montar arquivos, ex.: TrueNAS).
+# Nginx com a configuração do balanceador e o painel de testes embutidos (para rodar sem montar arquivos, ex.: TrueNAS).
 FROM nginx:1.27-alpine
 COPY nginx.conf /etc/nginx/nginx.conf
+COPY painel /usr/share/nginx/html/painel
