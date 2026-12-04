@@ -109,6 +109,7 @@
   const reais = v => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
   const hojeLocal = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
   let token = null;
+  let ultimaLista = '';   // só redesenha a tabela quando ela muda (não "rouba" o clique)
 
   $('data').value = hojeLocal();
 
@@ -137,6 +138,7 @@
     const r = await chamar('/dev/token', { method: 'POST', body: JSON.stringify({ comercianteId: $('comerciante').value.trim() }) });
     if (r.ok && r.corpo && r.corpo.token) {
       token = r.corpo.token;
+      ultimaLista = '';
       $('estadoToken').textContent = 'token de ' + $('comerciante').value.trim();
       $('estadoToken').className = 'ok';
       atualizar();
@@ -179,6 +181,9 @@
   async function atualizarLista() {
     const r = await chamar('/lancamentos?data=' + $('data').value);
     if (!r.ok) return;
+    const assinatura = JSON.stringify(r.corpo);
+    if (assinatura === ultimaLista) return;
+    ultimaLista = assinatura;
     const estornados = new Set(r.corpo.filter(l => l.estornoDe).map(l => l.estornoDe));
     const corpo = $('lista');
     corpo.textContent = '';
@@ -231,7 +236,7 @@
     if (token) { atualizarSaldo(); atualizarLista(); }
   }
 
-  $('data').onchange = atualizar;
+  $('data').onchange = () => { ultimaLista = ''; atualizar(); };
   atualizar();
   setInterval(atualizar, 3000);
 </script>
