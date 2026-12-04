@@ -55,7 +55,7 @@ jobs:
   imagens:
     name: Publicar imagens prontas (ghcr.io)
     needs: integracao
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'   # só o main publica imagens
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -73,15 +73,25 @@ jobs:
           IMG="ghcr.io/$DONO/fluxo-caixa-diario"   # um pacote só; uma etiqueta por serviço
           publicar() {
             local servico="$1"; shift
-            docker build --label "org.opencontainers.image.source=$FONTE" -t "$IMG:$servico-$VERSAO" "$@"
+            # Sem atestados de build: cada imagem vira uma única versão no pacote (nada de versões "órfãs").
+            docker build --provenance=false --sbom=false --label "org.opencontainers.image.source=$FONTE" \
+              -t "$IMG:$servico" -t "$IMG:$servico-$VERSAO" "$@"
+            docker push "$IMG:$servico"
             docker push "$IMG:$servico-$VERSAO"
-            if [ "$GITHUB_REF" = "refs/heads/main" ]; then
-              docker tag "$IMG:$servico-$VERSAO" "$IMG:$servico"
-              docker push "$IMG:$servico"
-            fi
           }
           publicar lancamentos-api  -f infra/Dockerfile --build-arg PROJETO=FluxoCaixa.Lancamentos.Api .
           publicar consolidado-api  -f infra/Dockerfile --build-arg PROJETO=FluxoCaixa.Consolidado.Api .
           publicar consolidador     -f infra/Dockerfile --build-arg PROJETO=FluxoCaixa.Consolidado.Worker .
           publicar postgres         infra/db
           publicar balanceador      -f infra/Dockerfile.balanceador infra
+      - name: Apagar versões antigas das imagens (fica só a versão atual de cada serviço)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          URL="/users/${{ github.repository_owner }}/packages/container/fluxo-caixa-diario/versions"
+          # Primeiro lista tudo (a paginação muda se apagar durante a leitura), depois apaga.
+          ANTIGAS=$(gh api --paginate "$URL?per_page=100" \
+            --jq '.[] | select([.metadata.container.tags[] | select(test("^(postgres|lancamentos-api|consolidado-api|consolidador|balanceador)$"))] | length == 0) | .id')
+          for id in $ANTIGAS; do gh api -X DELETE "$URL/$id" --silent; done
+          echo "Versões antigas apagadas: $(echo "$ANTIGAS" | grep -c . || true)"
