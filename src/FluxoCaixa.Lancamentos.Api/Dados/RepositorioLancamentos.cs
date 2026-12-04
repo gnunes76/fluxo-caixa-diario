@@ -21,14 +21,14 @@ public sealed class LancamentoLinha
     public string ComercianteId { get; set; } = "";
     public string Tipo { get; set; } = "";
     public decimal Valor { get; set; }
-    public DateTime DataCompetencia { get; set; }
+    public DateOnly DataCompetencia { get; set; } // no Npgsql 10, a coluna date chega como DateOnly
     public string? Descricao { get; set; }
     public DateTime CriadoEm { get; set; }
     public Guid? EstornoDe { get; set; }
 
     public Lancamento ParaDominio() => new(
         Id, ComercianteId, Enum.Parse<TipoLancamento>(Tipo), Dinheiro.Reconstituir(Valor),
-        DateOnly.FromDateTime(DataCompetencia), Descricao, DateTime.SpecifyKind(CriadoEm, DateTimeKind.Utc), EstornoDe);
+        DataCompetencia, Descricao, DateTime.SpecifyKind(CriadoEm, DateTimeKind.Utc), EstornoDe);
 }
 
 public sealed class RepositorioLancamentos(NpgsqlDataSource dataSource) : IRepositorioLancamentos
