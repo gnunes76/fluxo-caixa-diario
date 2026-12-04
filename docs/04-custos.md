@@ -5,7 +5,7 @@
 ## Licenças
 | Item | Custo |
 |---|---|
-| .NET 8, PostgreSQL, RabbitMQ, Nginx | **Zero** (código aberto) |
+| .NET 10, PostgreSQL, RabbitMQ, Nginx | **Zero** (código aberto) |
 | SQL Server (alternativa avaliada) | Licença paga por núcleo — um dos motivos da escolha do PostgreSQL (ADR-0005) |
 
 ## Infraestrutura mensal (produção mínima com alta disponibilidade)

@@ -8,6 +8,6 @@ Cada decisão relevante tem uma página: contexto, decisão, alternativas consid
 | [0002](0002-comunicacao-assincrona-outbox.md) | Comunicação assíncrona por fila com padrão Outbox | Aceita |
 | [0003](0003-idempotencia.md) | Consumidor idempotente por `eventId` | Aceita |
 | [0004](0004-saldo-pre-calculado.md) | Saldo diário pré-calculado + cache curto | Aceita |
-| [0005](0005-stack-tecnologica.md) | .NET 8, PostgreSQL, RabbitMQ, Dapper | Aceita |
+| [0005](0005-stack-tecnologica.md) | .NET 10, PostgreSQL, RabbitMQ, Dapper | Aceita |
 | [0006](0006-seguranca-oidc-jwt.md) | OAuth2/OIDC com JWT; gateway e WAF na borda | Aceita |
 | [0007](0007-ddd-e-solid-pragmaticos.md) | DDD e SOLID aplicados de forma pragmática | Aceita |

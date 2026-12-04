@@ -3,7 +3,7 @@ using FluxoCaixa.Lancamentos.Api.Aplicacao;
 using FluxoCaixa.Lancamentos.Api.Dados;
 using FluxoCaixa.Lancamentos.Api.Dominio;
 using FluxoCaixa.Lancamentos.Api.Mensageria;
-using Microsoft.OpenApi.Models;
+using Microsoft.OpenApi;
 using Npgsql;
 using System.Security.Claims;
 
@@ -25,13 +25,8 @@ builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(c =>
 {
     c.SwaggerDoc("v1", new OpenApiInfo { Title = "API de Lançamentos", Version = "v1" });
-    var esquema = new OpenApiSecurityScheme
-    {
-        Type = SecuritySchemeType.Http, Scheme = "bearer", BearerFormat = "JWT",
-        Reference = new OpenApiReference { Type = ReferenceType.SecurityScheme, Id = "Bearer" }
-    };
-    c.AddSecurityDefinition("Bearer", esquema);
-    c.AddSecurityRequirement(new OpenApiSecurityRequirement { [esquema] = Array.Empty<string>() });
+    c.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme { Type = SecuritySchemeType.Http, Scheme = "bearer", BearerFormat = "JWT" });
+    c.AddSecurityRequirement(documento => new OpenApiSecurityRequirement { [new OpenApiSecuritySchemeReference("Bearer", documento)] = [] });
 });
 
 var app = builder.Build();

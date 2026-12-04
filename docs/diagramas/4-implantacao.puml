@@ -14,7 +14,7 @@ Deployment_Node(gcp, "Google Cloud", "southamerica-east1") {
     Container(apiCons, "API de Consolidado", "ASP.NET Core 8")
   }
   Deployment_Node(runWorker, "Cloud Run – consolidador", "1 a N instâncias, sempre ativo") {
-    Container(worker, "Consolidador", ".NET 8 Worker")
+    Container(worker, "Consolidador", ".NET 10 Worker")
   }
   Deployment_Node(msg, "Mensageria", "RabbitMQ gerenciado ou Pub/Sub") {
     ContainerQueue(fila, "Fila de eventos", "LancamentoRegistrado + DLQ")

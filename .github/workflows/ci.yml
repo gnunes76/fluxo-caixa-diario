@@ -13,7 +13,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '8.0.x'
+          dotnet-version: '10.0.x'
       - run: dotnet restore
       - run: dotnet build --no-restore -c Release
       - run: dotnet test --no-build -c Release --logger "console;verbosity=normal"
@@ -33,12 +33,14 @@ jobs:
             sleep 3
           done
           echo "Serviços não ficaram saudáveis"; exit 1
-      - name: Painel de testes responde (página, saldo e filas pelo balanceador)
+      - name: Painel e Swagger respondem (página, saldo, filas e documentação das APIs)
         run: |
           curl -sf http://localhost:8080/painel/ | grep -q "painel de testes"
           curl -sfI http://localhost:8080/painel/ | grep -qi "content-type: text/html"
           TOKEN=$(curl -sf -X POST http://localhost:8080/dev/token -H 'Content-Type: application/json' -d '{"comercianteId":"painel-ci"}' | sed 's/.*"token":"\([^"]*\)".*/\1/')
           curl -sf -H "Authorization: Bearer $TOKEN" http://localhost:8080/painel/api/consolidado/$(date +%F) | grep -q '"saldo"'
+          curl -sf http://localhost:8080/swagger/v1/swagger.json | grep -q '"Bearer"'
+          curl -sf http://localhost:8081/swagger/v1/swagger.json | grep -q '"Bearer"'
           for i in $(seq 1 20); do curl -sf http://localhost:8080/painel/api/filas | grep -q '"consolidado.lancamentos"' && exit 0; sleep 3; done
           echo "Painel sem acesso às filas"; exit 1
       - name: Teste de resiliência (consolidado fora, lançamentos continua)

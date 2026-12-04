@@ -1,11 +1,11 @@
-# ADR-0005 – .NET 8, PostgreSQL, RabbitMQ, Dapper
+# ADR-0005 – .NET 10, PostgreSQL, RabbitMQ, Dapper
 
 **Situação:** Aceita
 
 ## Decisão e motivos
 | Item | Escolha | Motivo | Alternativas |
 |---|---|---|---|
-| Linguagem/runtime | **C# / .NET 8 (LTS)**, ASP.NET Core *minimal APIs* | Linguagem de domínio do autor; suporte longo; ótimo desempenho; contêiner pequeno. | Java/Spring (equivalente; sem vantagem aqui). |
+| Linguagem/runtime | **C# / .NET 10 (LTS)**, ASP.NET Core *minimal APIs* | Linguagem de domínio do autor; LTS com suporte até novembro de 2028 (o .NET 8 saiu de suporte em 10/11/2026); ótimo desempenho; contêiner pequeno. | Java/Spring (equivalente; sem vantagem aqui). |
 | Acesso a dados | **Dapper** + SQL explícito | SQL visível e revisável; pouco código; controle de `ON CONFLICT` e `SKIP LOCKED`. | EF Core (produtivo, mas esconde o SQL justamente nos pontos críticos). |
 | Banco | **PostgreSQL 16** | Sem licença; `ON CONFLICT` e `SKIP LOCKED` nativos; gerenciado no GCP (Cloud SQL). | SQL Server (licença), NoSQL (sem necessidade; dados são relacionais e transacionais). |
 | Mensageria | **RabbitMQ** (AMQP), filas duráveis, DLQ | Simples de rodar localmente e de explicar; confirmações e DLQ prontas. | **Pub/Sub** em produção no GCP (menos operação e custo); Kafka (desproporcional ao volume). |

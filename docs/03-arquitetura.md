@@ -72,7 +72,7 @@ Fluxo principal:
 ## Arquitetura de tecnologia
 | Necessidade | Local (este repositório) | Produção sugerida (GCP) |
 |---|---|---|
-| Runtime | .NET 8 (LTS) em contêiner | Cloud Run (ou GKE) |
+| Runtime | .NET 10 (LTS, suporte até nov/2028) em contêiner | Cloud Run (ou GKE) |
 | Banco | PostgreSQL 16 | Cloud SQL for PostgreSQL (alta disponibilidade regional) |
 | Mensageria | RabbitMQ 3 | RabbitMQ gerenciado **ou** Pub/Sub (ver ADR-0005) |
 | Balanceador | Nginx | Cloud Load Balancing + Cloud Armor (WAF) / Apigee como gateway |

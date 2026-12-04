@@ -24,13 +24,13 @@ Solução para o desafio de arquitetura de soluções: um comerciante registra *
 | Nenhum lançamento perdido nem contado duas vezes | Outbox (pelo menos uma vez) + consumidor idempotente | Teste de resiliência e testes unitários |
 
 ## Tecnologias
-C# / .NET 8 (ASP.NET Core minimal APIs) · PostgreSQL 16 · RabbitMQ 3 · Dapper · Nginx (balanceador local) · xUnit · k6 · Docker Compose · C4-PlantUML.
+C# / .NET 10 LTS (ASP.NET Core minimal APIs) · PostgreSQL 16 · RabbitMQ 3 · Dapper · Nginx (balanceador local) · xUnit · k6 · Docker Compose · C4-PlantUML.
 
 ## Integração contínua
 A cada push, o GitHub Actions ([ci.yml](.github/workflows/ci.yml)) compila, roda os testes unitários, sobe o ambiente completo e executa os testes de **resiliência** e de **carga**. O resultado fica na aba *Actions* do repositório.
 
 ## Como rodar
-**Sem instalar nada:** abra o repositório no **GitHub Codespaces** (*Code → Codespaces → Create codespace*). O ambiente já vem com .NET 8, Docker e PowerShell ([devcontainer.json](.devcontainer/devcontainer.json)); siga os comandos abaixo no terminal do Codespace.
+**Sem instalar nada:** abra o repositório no **GitHub Codespaces** (*Code → Codespaces → Create codespace*). O ambiente já vem com .NET 10, Docker e PowerShell ([devcontainer.json](.devcontainer/devcontainer.json)); siga os comandos abaixo no terminal do Codespace.
 
 **Localmente:** basta o Docker Desktop (ou Docker Engine com Compose). Não é preciso instalar o .NET: a compilação acontece dentro dos contêineres.
 
@@ -80,8 +80,8 @@ Invoke-RestMethod http://localhost:8081/consolidado/$hoje -Headers $h
 ### Testes
 ```bash
 # Unitários (sem instalar o .NET, usando a imagem do SDK):
-docker run --rm -v "${PWD}:/src" -w /src mcr.microsoft.com/dotnet/sdk:8.0 dotnet test
-# ou, com o .NET 8 SDK instalado:
+docker run --rm -v "${PWD}:/src" -w /src mcr.microsoft.com/dotnet/sdk:10.0 dotnet test
+# ou, com o .NET 10 SDK instalado:
 dotnet test
 
 # Resiliência (derruba o consolidado, lança, sobe de novo, confere o saldo e testa o estorno):
@@ -116,3 +116,6 @@ docs/                            requisitos, arquitetura, ADRs, diagramas C4
 
 ## Uso de IA
 Desenvolvido com apoio de IA generativa (Claude), como permitido no desafio. Decisões, revisão e responsabilidade pelo conteúdo são do autor.
+
+## Licença
+Copyright © 2026 Gleydson Nunes. Todos os direitos reservados. Uso permitido apenas para avaliação deste desafio; veja [LICENSE](LICENSE).
