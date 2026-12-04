@@ -50,7 +50,7 @@ Sobem: PostgreSQL, RabbitMQ, **2 instâncias** de cada API, **2 consolidadores**
 | http://localhost:15672 | Painel do RabbitMQ (guest / guest) |
 
 ### Em um servidor com Docker, sem compilar (ex.: TrueNAS)
-A cada push no `main`, o GitHub Actions publica imagens prontas em `ghcr.io/gnunes76/fluxo-caixa-diario` (uma etiqueta por serviço). O arquivo [docker-compose.servidor.yml](docker-compose.servidor.yml) usa essas imagens: basta colá-lo no TrueNAS (*Apps → Discover Apps → ⋮ → Install via YAML*) ou rodar `docker compose -f docker-compose.servidor.yml up -d` em qualquer máquina com Docker. As APIs ficam nas portas **18080** (Lançamentos) e **18081** (Consolidado); o painel de testes em **18080/painel/**; o painel do RabbitMQ na **15672**.
+A cada push no `main`, o GitHub Actions publica imagens prontas em `ghcr.io/gnunes76/fluxo-caixa-diario` (uma etiqueta por serviço; as versões antigas são apagadas a cada publicação). O arquivo [docker-compose.servidor.yml](docker-compose.servidor.yml) usa essas imagens: basta colá-lo no TrueNAS (*Apps → Discover Apps → ⋮ → Install via YAML*) ou rodar `docker compose -f docker-compose.servidor.yml up -d` em qualquer máquina com Docker. As APIs ficam nas portas **18080** (Lançamentos) e **18081** (Consolidado); o painel de testes em **18080/painel/**; o painel do RabbitMQ na **15672**.
 
 ### Exemplo de uso (PowerShell)
 ```powershell
