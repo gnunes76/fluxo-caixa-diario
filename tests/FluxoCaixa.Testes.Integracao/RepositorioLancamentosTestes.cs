@@ -10,12 +10,18 @@ namespace FluxoCaixa.Testes.Integracao;
 public sealed class RepositorioLancamentosTestes(AmbienteIntegracao ambiente)
 {
     private static readonly DateOnly Ontem = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-1);
+
+    /// <summary>
+    /// Instante em segundos inteiros: o PostgreSQL guarda microssegundos e o .NET, frações de 100 ns.
+    /// Com DateTime.UtcNow, o valor lido de volta poderia diferir do gravado na última casa.
+    /// </summary>
+    private static readonly DateTime Agora = new(2026, 12, 1, 12, 0, 0, DateTimeKind.Utc);
     private readonly string _comerciante = $"loja-{Guid.NewGuid():N}";
 
     private RepositorioLancamentos Repositorio() => new(ambiente.BancoLancamentos);
 
     private Lancamento NovoLancamento(decimal valor = 10m, DateOnly? data = null, string? comerciante = null) =>
-        Lancamento.Criar(comerciante ?? _comerciante, TipoLancamento.Credito, valor, data ?? Ontem, "teste", Ontem, DateTime.UtcNow).Lancamento!;
+        Lancamento.Criar(comerciante ?? _comerciante, TipoLancamento.Credito, valor, data ?? Ontem, "teste", Ontem, Agora).Lancamento!;
 
     private async Task<long> ContarAsync(string sql, object parametros)
     {
@@ -42,8 +48,8 @@ public sealed class RepositorioLancamentosTestes(AmbienteIntegracao ambiente)
     {
         var original = NovoLancamento();
         await Repositorio().TentarGravarAsync(original, original.ParaEvento());
-        var primeiro = original.Estornar(DateTime.UtcNow).Estorno!;
-        var segundo = original.Estornar(DateTime.UtcNow).Estorno!;
+        var primeiro = original.Estornar(Agora).Estorno!;
+        var segundo = original.Estornar(Agora).Estorno!;
 
         var resultados = await Task.WhenAll(
             Repositorio().TentarGravarAsync(primeiro, primeiro.ParaEvento()),
@@ -82,7 +88,7 @@ public sealed class RepositorioLancamentosTestes(AmbienteIntegracao ambiente)
             await conexao.ExecuteAsync("UPDATE outbox SET publicado_em = now() WHERE payload->>'comercianteId' IN (@_comerciante, @outraLoja)",
                 new { _comerciante, outraLoja });
 
-        var pedido = new ReprocessamentoSolicitado(Guid.NewGuid(), _comerciante, Ontem, DateTime.UtcNow);
+        var pedido = new ReprocessamentoSolicitado(Guid.NewGuid(), _comerciante, Ontem, Agora);
         var reenviados = await Repositorio().SolicitarReprocessamentoAsync(pedido);
 
         Assert.Equal(2, reenviados);
