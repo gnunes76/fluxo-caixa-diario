@@ -19,6 +19,7 @@ Um comerciante precisa controlar o fluxo de caixa diário com lançamentos (déb
 | RF03 | Lançamento registrado é **imutável**: correção é feita por **estorno** – lançamento do tipo oposto, mesmo valor e mesma data de competência, ligado ao original; cada lançamento pode ser estornado uma única vez e um estorno não pode ser estornado. | Lançamentos |
 | RF04 | Consolidar, por comerciante e por dia, o total de créditos, o total de débitos e o saldo do dia (créditos − débitos). | Consolidado |
 | RF05 | Consultar o saldo diário consolidado de uma data. | Consolidado |
+| RF08 | Consultar os saldos diários de um período de até 31 dias (só os dias com movimento). | Consolidado |
 | RF06 | Cada comerciante só enxerga os próprios lançamentos e saldos (identificado pelo token). | Ambos |
 | RF07 | **Reprocessar o dia:** reenviar os eventos de um dia e reconstruir o saldo consolidado desse dia, de forma segura a qualquer momento (repetir não altera um saldo correto). | Ambos |
 
@@ -56,4 +57,4 @@ Um comerciante precisa controlar o fluxo de caixa diário com lançamentos (déb
 4. RNF07/RNF08: obrigatórios em produção; aqui, implementados no essencial e descritos por completo.
 
 ## Fora do escopo (consciente)
-Multimoeda, fechamento de caixa/conciliação bancária, edição de lançamentos, relatórios por período. Ver [05-evolucao.md](05-evolucao.md).
+Multimoeda, fechamento de caixa/conciliação bancária, edição de lançamentos, relatórios de períodos acima de 31 dias e saldo acumulado. Ver [05-evolucao.md](05-evolucao.md).

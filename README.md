@@ -4,7 +4,7 @@ Solução para o desafio de arquitetura de soluções: um comerciante registra *
 
 **Em uma frase:** dois serviços com bancos próprios, ligados por eventos assíncronos (fila + padrão Outbox). Se o consolidado cair, os lançamentos continuam funcionando, e o saldo se atualiza sozinho quando ele volta.
 
-![Contêineres](https://www.plantuml.com/plantuml/svg/bLLBRjim4Dth55Dt8wDfViYgAOeuilCf75ksd0PT6RH8EqHaKYKfrsbHe7Ve2O8k0WJegaVGJNgI3YLPbfKqG041WZI_Ds_Ua4VQ46MIUGJxhqCf3EE2AQQT5ro4KK8PlFKETho3iOSsOctld6xhO_zoDEvsJaRZuVdfsSXjEeQRY44l_RLWc0d-VFy1DY9zoDEzWPCeMKh0V1xXIm9jdjufBXt7PqfBuOPopbJ82GBOWeQt_chWvv3Dk3QAG4H4Ua_cJ1YfWG7YrKba24ZG9A9okz5qWbjjs7pSMHgNqnY3VIKNZ4fbQtEAePmIcgNjjn9plR_JFszx6BYAF9Q9e4JTkbEB6DqsaJUQyDK1AEbmISoxH8JesFBFhLkt0jAMyLvkGIlmjtkT4OOf1dkxzlS74Y4Ix6Aco6ApjKE8aqd4GxGkybvZ5acGYPd8fMsoKhyzSUca072CB_aK15zgCrCi67JjLzKAxjGE7H39WYdBJ1CXFLbfaB24kLCU4KiAlcob0c0s9JAPS7CnA4g4UONLxAZ4l4CMAnaohNDR8B59RgpDfObAxnQCwoQyWdPtK2lkVfRgXgbC6q9BIntET4LlnktUBbnbJlPlAyxu2mbTaGYYK0dOXsCJ27ygrPnOMSnZQT2B7O9YLbP6fRyvP8xmAI42Os96UQwnElqMqff-2HM8ZzaFSWov_g5a44Y6cDgHJ8ZE9hA2agJtwK_Ph5E2oYig5yghrVs7yBpQrfHOx18YO-4rRbQYJ5xmc-CCMRIvdsl9bvjPMSQe9hwpqSWFTju7_HvEzltL29C-bR5evJ6wR0ZF92hHb7jmMjyezCyb3OB0d6cSEO8MccJ4PbF1uTJI5KhtYrNyNqbdAhmO-4NQF5kfueumYir8TNygpYktKbeja-1nyOKKdBWLnJOVmSzZojXk-h0vw8s0yUMwu_p0B0uc8s-Oo80L1sJfdETztja9plfNU4MSTdfjl1wEcA1unpX_0G)
+![Contêineres](https://www.plantuml.com/plantuml/svg/bLNBQjj05DthAsxTZKpJlCYgAIMExBnmRDbo6heoOscS395cr7cuJakX_z0l25q40bdr4_Gd_PBUaMHPTj90GI16ztNkkUUE3fGcKfiaXjsteU2QCaubLSuhniFOH1JUUtjRtjxOGnknjWzEj_MfVp4QTpj7e_7mzFXav3OTpNHCePSzpYXcWZy_VeADo1wATE_WA3Pp0PZF8snEeCsoEyc4u_XKAi7TK2HKXemWW0reUCjJ0uz3UiMKbWHYmhDxab2kXG8AY5UPM1CGe4WSYSr6qmbkbQR9k3FNBejI3FQbcD58I5kRHHZA8XBbQVijewztj_gdRGy35v67ml28o5jtQX6ZsohoHXE-EG0L7Iv9MPVm41rR_gbrwzP0sZBUwmre1VvchpF2C4bXPzj-_aXYH89TN4aoMsrj7r8pYLc8rbdHQqfZ0SBeYPZR9clrsnCtcfG03l4bdeFW2wMl90q6NNkgMy6Tsg438fbHQPbf8gHdAmqCDTITifXOKl1bAvK0yocHoOJfyq5P8YmgB6ON2SmxfAaK8LMgi0K2csJQsjp8oEnkHfbgmXjeTmThnTqlGjvGcMk3As6fmvakwCsvtTc6ozp9VcsbENyXYHOa0YzL0lPXs0J2dmgP42kB91KQlUW-I6fbfMNscq7k29yDuHYJqeWL6bkdtq9QqY-W1l4f-q61eT0_L0m2oH57TYGJelA9BA2Ox3xx9PhhbA3ooigbyjRg_aDutjhMs4YJv9qAKnvIAhD7OUU2YuaiXjUuRKRg0iHtnndIU7LdbsjGRMjjGUCrGPwCHdwmTHRqUpZjiyiH9dqkOzdUKyJvO5v8LA6fTkDuVSlGlv0vS089LQW31CqLoSdE9uK3MqjNgjylr_D_PPuhytpWbscBR9MoErnBUaNgErLpNhXLScjfWrV8Lr9oujPKt7m2luYfOhlPmuBAGeWh0UEBPSV59LfULbhSK9u3Ao_Dohd8-xAp4vpqB_6tSTpfjV6NSK1vXFyTvoy)
 
 ## Documentação
 | Documento | Conteúdo |
@@ -44,7 +44,7 @@ Sobem: PostgreSQL, RabbitMQ, **2 instâncias** de cada API, **2 consolidadores**
 
 | Endereço | O quê |
 |---|---|
-| http://localhost:8080/painel/ | **Painel de testes**: gera token, lança, estorna, reprocessa o dia e mostra o saldo do dia e as filas, atualizando sozinho |
+| http://localhost:8080/painel/ | **Painel de testes**: gera token, lança, estorna, reprocessa o dia; mostra o saldo (e se ainda está consolidando), os últimos 30 dias, as filas e o histórico da sessão, atualizando sozinho |
 | http://localhost:8080/swagger | API de Lançamentos (via balanceador) |
 | http://localhost:8081/swagger | API de Consolidado (via balanceador) |
 | http://localhost:15672 | Painel do RabbitMQ (guest / guest) |
@@ -79,6 +79,7 @@ Invoke-RestMethod -Method Post "http://localhost:8080/lancamentos/reprocessament
 | Lançamentos | `GET /lancamentos?data=AAAA-MM-DD` | Lista os lançamentos do dia |
 | Lançamentos | `POST /lancamentos/reprocessamento?data=AAAA-MM-DD` | Reprocessa o dia: reenvia os eventos e pede a reconstrução do saldo (202; idempotente) |
 | Consolidado | `GET /consolidado/{AAAA-MM-DD}` | Saldo do dia: créditos, débitos, saldo, quantidade |
+| Consolidado | `GET /consolidado?inicio=AAAA-MM-DD&fim=AAAA-MM-DD` | Saldos dos dias com movimento no período (até 31 dias) |
 | Ambos | `GET /health` | Saúde (usado pelo balanceador) |
 
 ### Testes

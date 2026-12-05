@@ -12,7 +12,7 @@ System_Boundary(fluxo, "Fluxo de Caixa") {
   ContainerQueue(fila, "Fila de eventos", "RabbitMQ", "LancamentoRegistrado e ReprocessamentoSolicitado (duráveis) + DLQ.")
   Container(worker, "Consolidador", "C#, .NET 10 Worker", "Aplica cada evento no saldo do dia, de forma idempotente; reconstrói o dia quando pedido.")
   ContainerDb(dbCons, "Banco do Consolidado", "PostgreSQL", "Saldo diário e eventos aplicados (base da reconstrução).")
-  Container(apiCons, "API de Consolidado", "C#, ASP.NET Core 10", "Consulta o saldo diário (com cache curto).")
+  Container(apiCons, "API de Consolidado", "C#, ASP.NET Core 10", "Consulta o saldo de um dia ou de um período (com cache curto).")
 }
 
 Rel(comerciante, apiLanc, "Registra e consulta lançamentos", "HTTPS/JSON + JWT")

@@ -17,6 +17,7 @@ A fronteira entre os dois domínios principais é o **evento `LancamentoRegistra
 | Consultar movimentações do dia | Lançamentos | Conferência do caixa pelo comerciante. |
 | Consolidar posição diária | Consolidação | Visão do resultado do dia sem esforço manual. |
 | Consultar saldo diário | Consolidação | Decisão rápida (repor estoque, pagar fornecedor, sangria). |
+| Consultar saldos de um período | Consolidação | Ver a evolução do caixa no mês (até 31 dias por consulta). |
 | Reprocessar a posição do dia | Consolidação (pedido por Lançamentos) | Corrige divergências e recupera eventos perdidos sem mexer à mão no banco. |
 | Autenticar e autorizar | Identidade | Cada comerciante vê só os próprios dados. |
 

@@ -39,7 +39,10 @@ jobs:
           curl -sf http://localhost:8080/painel/ | grep -q "painel de testes"
           curl -sfI http://localhost:8080/painel/ | grep -qi "content-type: text/html"
           TOKEN=$(curl -sf -X POST http://localhost:8080/dev/token -H 'Content-Type: application/json' -d '{"comercianteId":"painel-ci"}' | sed 's/.*"token":"\([^"]*\)".*/\1/')
-          curl -sf -H "Authorization: Bearer $TOKEN" http://localhost:8080/painel/api/consolidado/$(TZ=America/Sao_Paulo date +%F) | grep -q '"saldo"'
+          HOJE=$(TZ=America/Sao_Paulo date +%F)
+          curl -sf -H "Authorization: Bearer $TOKEN" http://localhost:8080/painel/api/consolidado/$HOJE | grep -q '"saldo"'
+          curl -sf -H "Authorization: Bearer $TOKEN" "http://localhost:8080/painel/api/consolidado/?inicio=$(TZ=America/Sao_Paulo date -d '-29 days' +%F)&fim=$HOJE" | grep -q '^\['
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $TOKEN" "http://localhost:8081/consolidado?inicio=2026-01-01&fim=2026-03-01")" = 400
           curl -sf http://localhost:8080/swagger/v1/swagger.json | grep -q '"Bearer"'
           curl -sf http://localhost:8081/swagger/v1/swagger.json | grep -q '"Bearer"'
           for tentativa in $(seq 1 20); do curl -sf http://localhost:8080/painel/api/filas | grep -q '"consolidado.lancamentos"' && exit 0; sleep 3; done

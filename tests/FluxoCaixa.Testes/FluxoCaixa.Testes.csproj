@@ -14,5 +14,6 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\FluxoCaixa.Lancamentos.Api\FluxoCaixa.Lancamentos.Api.csproj" />
     <ProjectReference Include="..\..\src\FluxoCaixa.Consolidado.Worker\FluxoCaixa.Consolidado.Worker.csproj" />
+    <ProjectReference Include="..\..\src\FluxoCaixa.Consolidado.Api\FluxoCaixa.Consolidado.Api.csproj" />
   </ItemGroup>
 </Project>

@@ -7,7 +7,8 @@
 <!--
   Painel de testes do ambiente local (uma página, sem framework e sem build).
   Servido pelo balanceador Nginx em /painel/. Usa só o que já existe:
-  /dev/token, /lancamentos e /lancamentos/reprocessamento (API de Lançamentos), /consolidado/{data} (API de Consolidado)
+  /dev/token, /lancamentos e /lancamentos/reprocessamento (API de Lançamentos), /consolidado/{data} e /consolidado?inicio=&fim=
+  (API de Consolidado)
   e a API do painel do RabbitMQ para contar as mensagens nas filas.
 -->
 <style>
@@ -39,6 +40,10 @@
   td button { margin: 0; padding: 2px 8px; font-size: 12px; }
   .wide { grid-column: 1 / -1; }
   .suave { color: var(--suave); font-size: 13px; }
+  tr.clicavel { cursor: pointer; }
+  tr.clicavel:hover { background: var(--fundo); }
+  tr.selecionado { background: #ddf4ff; }
+  #situacaoSaldo { font-size: 13px; margin: 8px 0 0; }
 </style>
 </head>
 <body>
@@ -79,6 +84,7 @@
       <div class="numero"><small>Saldo</small><b id="saldo">–</b></div>
       <div class="numero"><small>Lançamentos</small><b id="quantidade">–</b></div>
     </div>
+    <p id="situacaoSaldo"></p>
     <p class="suave" id="atualizado">O saldo é eventual: aparece logo depois de o consolidador processar o evento.</p>
     <button id="btnReprocessar">Reprocessar o dia</button>
     <p class="suave">Reenvia os eventos do dia e reconstrói o saldo; é idempotente, então o saldo correto não muda.</p>
@@ -93,6 +99,23 @@
       <div class="numero"><small>Situação</small><b id="filaSituacao">–</b></div>
     </div>
     <p class="suave">Detalhes no painel do RabbitMQ, porta 15672.</p>
+  </section>
+
+  <section>
+    <h2>5. Últimos 30 dias</h2>
+    <table>
+      <thead><tr><th>Dia</th><th style="text-align:right">Créditos</th><th style="text-align:right">Débitos</th><th style="text-align:right">Saldo</th><th style="text-align:right">Qtd.</th></tr></thead>
+      <tbody id="periodo"><tr><td colspan="5" class="suave">Gere o token para ver os dias.</td></tr></tbody>
+    </table>
+    <p class="suave">Só dias com movimento. Clique num dia para selecioná-lo no saldo e na lista.</p>
+  </section>
+
+  <section>
+    <h2>6. Histórico desta sessão</h2>
+    <table>
+      <thead><tr><th>Hora</th><th>Operação</th><th>HTTP</th><th>Detalhe</th></tr></thead>
+      <tbody id="historico"><tr><td colspan="4" class="suave">Nenhuma operação ainda.</td></tr></tbody>
+    </table>
   </section>
 
   <section class="wide">
@@ -113,6 +136,12 @@
   const hojeLocal = () => { const agora = new Date(); agora.setMinutes(agora.getMinutes() - agora.getTimezoneOffset()); return agora.toISOString().slice(0, 10); };
   let token = null;
   let ultimaLista = '';   // só redesenha a tabela quando ela muda (não "rouba" o clique)
+  let ultimoPeriodo = '';
+  let quantidadeNaLista = null;   // lançamentos do dia na API de Lançamentos (fonte da verdade)
+  let quantidadeNoSaldo = null;   // lançamentos do dia já aplicados no saldo (consolidado)
+  const historico = [];           // operações feitas nesta sessão, a mais recente primeiro
+  const somarDias = (data, dias) => { const dia = new Date(data + 'T00:00:00Z'); dia.setUTCDate(dia.getUTCDate() + dias); return dia.toISOString().slice(0, 10); };
+  const dataBrasileira = data => data.split('-').reverse().join('/');
 
   elemento('data').value = hojeLocal();
 
@@ -131,6 +160,23 @@
     return { status: resposta.status, ok: resposta.ok, corpo };
   }
 
+  function registrar(operacao, resposta, detalhe) {
+    historico.unshift({ hora: new Date().toLocaleTimeString('pt-BR'), operacao, status: resposta.status, ok: resposta.ok, detalhe });
+    historico.length = Math.min(historico.length, 20);
+    const corpo = elemento('historico');
+    corpo.textContent = '';
+    for (const item of historico) {
+      const linha = document.createElement('tr');
+      for (const [texto, classe] of [[item.hora], [item.operacao], [item.status, item.ok ? 'ok' : 'erro'], [item.detalhe]]) {
+        const coluna = document.createElement('td');
+        coluna.textContent = texto;
+        if (classe) coluna.className = classe;
+        linha.appendChild(coluna);
+      }
+      corpo.appendChild(linha);
+    }
+  }
+
   function erros(corpo) {
     if (corpo && corpo.errors) return Object.values(corpo.errors).flat().join(' ');
     if (corpo && corpo.erros) return corpo.erros.join(' ');
@@ -139,8 +185,10 @@
 
   elemento('btnToken').onclick = async () => {
     const resposta = await chamar('/dev/token', { method: 'POST', body: JSON.stringify({ comercianteId: elemento('comerciante').value.trim() }) });
+    registrar('Gerar token', resposta, elemento('comerciante').value.trim());
     if (resposta.ok && resposta.corpo && resposta.corpo.token) {
       token = resposta.corpo.token;
+      ultimoPeriodo = '';
       ultimaLista = '';
       elemento('estadoToken').textContent = 'token de ' + elemento('comerciante').value.trim();
       elemento('estadoToken').className = 'ok';
@@ -156,6 +204,7 @@
     const resposta = await chamar('/lancamentos', { method: 'POST', body: JSON.stringify({
       tipo: elemento('tipo').value, valor: Number(elemento('valor').value), dataCompetencia: elemento('data').value, descricao: elemento('descricao').value
     }) });
+    registrar('Lançar', resposta, elemento('tipo').selectedOptions[0].text + ' de ' + reais(elemento('valor').value) + (resposta.ok ? '' : ' – ' + erros(resposta.corpo)));
     if (resposta.status === 201) mensagem('Registrado: ' + elemento('tipo').selectedOptions[0].text + ' de ' + reais(resposta.corpo.valor) + '. O saldo atualiza em instantes.', true);
     else mensagem('Não registrado (HTTP ' + resposta.status + '). ' + erros(resposta.corpo), false);
     atualizar();
@@ -163,6 +212,7 @@
 
   async function estornar(id) {
     const resposta = await chamar('/lancamentos/' + id + '/estorno', { method: 'POST' });
+    registrar('Estornar', resposta, resposta.ok ? reais(resposta.corpo.valor) : erros(resposta.corpo));
     if (resposta.status === 201) mensagem('Estorno registrado.', true);
     else if (resposta.status === 409) mensagem('Não estornado (409): ' + erros(resposta.corpo), false);
     else mensagem('Não estornado (HTTP ' + resposta.status + ').', false);
@@ -172,6 +222,7 @@
   elemento('btnReprocessar').onclick = async () => {
     if (!token) return mensagem('Gere o token primeiro (passo 1).', false);
     const resposta = await chamar('/lancamentos/reprocessamento?data=' + elemento('data').value, { method: 'POST' });
+    registrar('Reprocessar o dia', resposta, resposta.ok ? resposta.corpo.eventosReenviados + ' evento(s) reenviado(s)' : erros(resposta.corpo));
     if (resposta.status === 202) mensagem('Reprocessamento pedido: ' + resposta.corpo.eventosReenviados + ' evento(s) reenviado(s). O saldo é reconstruído em instantes.', true);
     else mensagem('Reprocessamento recusado (HTTP ' + resposta.status + '). ' + erros(resposta.corpo), false);
   };
@@ -183,6 +234,8 @@
     elemento('debitos').textContent = reais(resposta.corpo.totalDebitos);
     elemento('saldo').textContent = reais(resposta.corpo.saldo);
     elemento('quantidade').textContent = resposta.corpo.quantidadeLancamentos;
+    quantidadeNoSaldo = resposta.corpo.quantidadeLancamentos;
+    atualizarSituacao();
     elemento('atualizado').textContent = resposta.corpo.atualizadoEm
       ? 'Atualizado pelo consolidador às ' + new Date(resposta.corpo.atualizadoEm).toLocaleTimeString('pt-BR') + ' (cache de até 5 s).'
       : 'Ainda não há saldo para este dia.';
@@ -191,6 +244,8 @@
   async function atualizarLista() {
     const resposta = await chamar('/lancamentos?data=' + elemento('data').value);
     if (!resposta.ok) return;
+    quantidadeNaLista = resposta.corpo.length;
+    atualizarSituacao();
     const assinatura = JSON.stringify(resposta.corpo);
     if (assinatura === ultimaLista) return;
     ultimaLista = assinatura;
@@ -222,6 +277,56 @@
     }
   }
 
+  // Consistência eventual visível: compara o que Lançamentos registrou com o que já entrou no saldo.
+  function atualizarSituacao() {
+    const situacao = elemento('situacaoSaldo');
+    if (quantidadeNaLista === null || quantidadeNoSaldo === null) { situacao.textContent = ''; return; }
+    if (quantidadeNaLista === quantidadeNoSaldo) {
+      situacao.textContent = 'Saldo em dia: os ' + quantidadeNaLista + ' lançamento(s) do dia já estão no saldo.';
+      situacao.className = 'ok';
+    } else {
+      situacao.textContent = 'Consolidando: ' + quantidadeNoSaldo + ' de ' + quantidadeNaLista + ' lançamento(s) já estão no saldo (consistência eventual; cache de até 5 s).';
+      situacao.className = 'erro';
+    }
+  }
+
+  function selecionarDia(data) {
+    elemento('data').value = data;
+    ultimaLista = '';
+    ultimoPeriodo = '';
+    quantidadeNaLista = null;
+    quantidadeNoSaldo = null;
+    atualizar();
+  }
+
+  async function atualizarPeriodo() {
+    const fim = hojeLocal();
+    const resposta = await chamar('/painel/api/consolidado/?inicio=' + somarDias(fim, -29) + '&fim=' + fim);
+    if (!resposta.ok) return;
+    const assinatura = elemento('data').value + JSON.stringify(resposta.corpo);
+    if (assinatura === ultimoPeriodo) return;
+    ultimoPeriodo = assinatura;
+    const corpo = elemento('periodo');
+    corpo.textContent = '';
+    if (resposta.corpo.length === 0) {
+      corpo.innerHTML = '<tr><td colspan="5" class="suave">Nenhum movimento nos últimos 30 dias.</td></tr>';
+      return;
+    }
+    for (const dia of [...resposta.corpo].reverse()) {
+      const linha = document.createElement('tr');
+      linha.className = 'clicavel' + (dia.data === elemento('data').value ? ' selecionado' : '');
+      linha.onclick = () => selecionarDia(dia.data);
+      for (const [texto, classe] of [[dataBrasileira(dia.data)], [reais(dia.totalCreditos), 'valor'], [reais(dia.totalDebitos), 'valor'],
+                                      [reais(dia.saldo), 'valor'], [dia.quantidadeLancamentos, 'valor']]) {
+        const coluna = document.createElement('td');
+        coluna.textContent = texto;
+        if (classe) coluna.className = classe;
+        linha.appendChild(coluna);
+      }
+      corpo.appendChild(linha);
+    }
+  }
+
   async function atualizarFilas() {
     try {
       const resposta = await fetch('/painel/api/filas');
@@ -243,10 +348,10 @@
 
   function atualizar() {
     atualizarFilas();
-    if (token) { atualizarSaldo(); atualizarLista(); }
+    if (token) { atualizarSaldo(); atualizarLista(); atualizarPeriodo(); }
   }
 
-  elemento('data').onchange = () => { ultimaLista = ''; atualizar(); };
+  elemento('data').onchange = () => selecionarDia(elemento('data').value);
   atualizar();
   setInterval(atualizar, 3000);
 </script>

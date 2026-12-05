@@ -13,7 +13,7 @@ O enunciado não descreve sistema legado. Se o comerciante já usa um controle (
 | Evolução | Por quê |
 |---|---|
 | Papéis distintos (operador de caixa lança; gestor consulta) | Controle interno; basta um *claim* de papel no token. |
-| Saldo acumulado e relatórios por período | Usa a mesma projeção (soma de dias). |
+| Saldo acumulado e relatórios de períodos longos (mensal, anual) | A consulta por período (até 31 dias) já existe; períodos longos usariam uma projeção mensal, para não ler centenas de linhas por consulta. |
 | Integração com PDV, adquirentes e extrato bancário | Lançamentos automáticos; conciliação (BIAN *Account Reconciliation*). |
 | Contabilização (BIAN *Financial Accounting*) | Enviar o resumo diário ao razão contábil. |
 | Fuso por comerciante | Hoje o fuso é por implantação ([ADR-0009](adr/0009-datas-utc-e-fuso-do-comerciante.md)); com lojas em vários fusos, viria do cadastro do comerciante ou do token. |

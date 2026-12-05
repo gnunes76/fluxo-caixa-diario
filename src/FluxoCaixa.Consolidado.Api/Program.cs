@@ -48,4 +48,19 @@ app.MapGet("/consolidado/{data}", async (DateOnly data, ClaimsPrincipal usuario,
     return Results.Ok(saldo);
 }).RequireAuthorization();
 
+// Saldos de um período (até 31 dias): só os dias com movimento, em ordem de data. Mesmo cache curto.
+app.MapGet("/consolidado", async (DateOnly inicio, DateOnly fim, ClaimsPrincipal usuario, IMemoryCache cache, IConsultaSaldos consulta) =>
+{
+    var erros = Periodo.Validar(inicio, fim);
+    if (erros.Count > 0) return Results.ValidationProblem(new Dictionary<string, string[]> { ["periodo"] = erros.ToArray() });
+
+    var comercianteId = usuario.ComercianteId();
+    var saldos = await cache.GetOrCreateAsync($"{comercianteId}:{inicio:yyyy-MM-dd}:{fim:yyyy-MM-dd}", entrada =>
+    {
+        entrada.AbsoluteExpirationRelativeToNow = duracaoCache;
+        return consulta.ListarPeriodoAsync(comercianteId, inicio, fim);
+    });
+    return Results.Ok(saldos);
+}).RequireAuthorization();
+
 app.Run();
