@@ -5,16 +5,10 @@ using Npgsql;
 
 namespace FluxoCaixa.Lancamentos.Api.Dados;
 
-/// <summary>Porta de persistência do domínio (DIP): o serviço depende desta interface, não do PostgreSQL.</summary>
-public interface IRepositorioLancamentos
-{
-    /// <summary>Grava o lançamento e o evento (outbox) na mesma transação. Retorna false se o lançamento já tiver sido estornado.</summary>
-    Task<bool> TentarGravarAsync(Lancamento lancamento, LancamentoRegistrado evento);
-    Task<Lancamento?> ObterAsync(string comercianteId, Guid id);
-    Task<IReadOnlyList<Lancamento>> ListarDoDiaAsync(string comercianteId, DateOnly data);
-    Task<bool> ExisteEstornoAsync(Guid lancamentoId);
-}
-
+/// <summary>
+/// Linha da tabela lancamento como o Dapper a lê. Existe para o domínio não precisar de setters públicos:
+/// a conversão para a entidade acontece em um único lugar (ParaDominio).
+/// </summary>
 public sealed class LancamentoLinha
 {
     public Guid Id { get; set; }
@@ -31,44 +25,71 @@ public sealed class LancamentoLinha
         DataCompetencia, Descricao, DateTime.SpecifyKind(CriadoEm, DateTimeKind.Utc), EstornoDe);
 }
 
+/// <summary>Implementação em PostgreSQL da porta do domínio (SQL escrito à mão com Dapper, ADR-0005).</summary>
 public sealed class RepositorioLancamentos(NpgsqlDataSource dataSource) : IRepositorioLancamentos
 {
     private const string IndiceEstornoUnico = "ux_lancamento_estorno_de";
 
     /// <summary>Padrão Outbox: lançamento e evento na MESMA transação (ADR-0002).</summary>
-    public async Task<bool> TentarGravarAsync(Lancamento l, LancamentoRegistrado evento)
+    public async Task<bool> TentarGravarAsync(Lancamento lancamento, LancamentoRegistrado evento)
     {
-        await using var con = await dataSource.OpenConnectionAsync();
-        await using var tx = await con.BeginTransactionAsync();
+        await using var conexao = await dataSource.OpenConnectionAsync();
+        await using var transacao = await conexao.BeginTransactionAsync();
 
         try
         {
-            await con.ExecuteAsync("""
+            await conexao.ExecuteAsync("""
                 INSERT INTO lancamento (id, comerciante_id, tipo, valor, data_competencia, descricao, criado_em, estorno_de)
                 VALUES (@Id, @ComercianteId, @Tipo, @Valor, @DataCompetencia::date, @Descricao, @CriadoEm, @EstornoDe)
                 """,
                 new
                 {
-                    l.Id, l.ComercianteId, Tipo = l.Tipo.ToString(), Valor = l.Valor.Montante,
-                    DataCompetencia = l.DataCompetencia.ToDateTime(TimeOnly.MinValue),
-                    l.Descricao, CriadoEm = l.CriadoEmUtc, l.EstornoDe
-                }, tx);
+                    lancamento.Id, lancamento.ComercianteId, Tipo = lancamento.Tipo.ToString(), Valor = lancamento.Valor.Montante,
+                    DataCompetencia = lancamento.DataCompetencia.ToDateTime(TimeOnly.MinValue),
+                    lancamento.Descricao, CriadoEm = lancamento.CriadoEmUtc, lancamento.EstornoDe
+                }, transacao);
         }
-        catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.UniqueViolation && ex.ConstraintName == IndiceEstornoUnico)
+        catch (PostgresException erro) when (erro.SqlState == PostgresErrorCodes.UniqueViolation && erro.ConstraintName == IndiceEstornoUnico)
         {
             return false; // outro pedido estornou o mesmo lançamento ao mesmo tempo
         }
 
-        await con.ExecuteAsync("""
+        await GravarNoOutboxAsync(conexao, transacao, evento.EventId, LancamentoRegistrado.Nome, evento.ParaJson(), lancamento.CriadoEmUtc);
+        await transacao.CommitAsync();
+        return true;
+    }
+
+    /// <summary>
+    /// Reenvio a partir do outbox, que guarda cada evento emitido com o seu eventId original:
+    /// reenviar com o mesmo id é o que permite à Consolidação ignorar o que já aplicou (ADR-0003 e ADR-0008).
+    /// </summary>
+    public async Task<int> SolicitarReprocessamentoAsync(ReprocessamentoSolicitado pedido)
+    {
+        await using var conexao = await dataSource.OpenConnectionAsync();
+        await using var transacao = await conexao.BeginTransactionAsync();
+
+        var reenviados = await conexao.ExecuteAsync("""
+            UPDATE outbox SET publicado_em = NULL
+            WHERE tipo_evento = @TipoEvento
+              AND publicado_em IS NOT NULL
+              AND payload->>'comercianteId' = @ComercianteId
+              AND payload->>'dataCompetencia' = @Data
+            """,
+            new { TipoEvento = LancamentoRegistrado.Nome, pedido.ComercianteId, Data = pedido.Data.ToString("yyyy-MM-dd") },
+            transacao);
+
+        await GravarNoOutboxAsync(conexao, transacao, pedido.EventId, ReprocessamentoSolicitado.Nome, pedido.ParaJson(), pedido.OcorridoEmUtc);
+        await transacao.CommitAsync();
+        return reenviados;
+    }
+
+    private static Task GravarNoOutboxAsync(NpgsqlConnection conexao, NpgsqlTransaction transacao,
+        Guid eventId, string tipoEvento, string payload, DateTime criadoEmUtc) =>
+        conexao.ExecuteAsync("""
             INSERT INTO outbox (event_id, tipo_evento, payload, criado_em)
             VALUES (@EventId, @TipoEvento, @Payload::jsonb, @CriadoEm)
             """,
-            new { evento.EventId, TipoEvento = LancamentoRegistrado.Nome, Payload = evento.ParaJson(), CriadoEm = l.CriadoEmUtc },
-            tx);
-
-        await tx.CommitAsync();
-        return true;
-    }
+            new { EventId = eventId, TipoEvento = tipoEvento, Payload = payload, CriadoEm = criadoEmUtc }, transacao);
 
     private const string Colunas = """
         id AS Id, comerciante_id AS ComercianteId, tipo AS Tipo, valor AS Valor, data_competencia AS DataCompetencia,
@@ -77,8 +98,8 @@ public sealed class RepositorioLancamentos(NpgsqlDataSource dataSource) : IRepos
 
     public async Task<Lancamento?> ObterAsync(string comercianteId, Guid id)
     {
-        await using var con = await dataSource.OpenConnectionAsync();
-        var linha = await con.QuerySingleOrDefaultAsync<LancamentoLinha>(
+        await using var conexao = await dataSource.OpenConnectionAsync();
+        var linha = await conexao.QuerySingleOrDefaultAsync<LancamentoLinha>(
             $"SELECT {Colunas} FROM lancamento WHERE id = @id AND comerciante_id = @comercianteId",
             new { id, comercianteId });
         return linha?.ParaDominio();
@@ -86,17 +107,17 @@ public sealed class RepositorioLancamentos(NpgsqlDataSource dataSource) : IRepos
 
     public async Task<IReadOnlyList<Lancamento>> ListarDoDiaAsync(string comercianteId, DateOnly data)
     {
-        await using var con = await dataSource.OpenConnectionAsync();
-        var linhas = await con.QueryAsync<LancamentoLinha>(
+        await using var conexao = await dataSource.OpenConnectionAsync();
+        var linhas = await conexao.QueryAsync<LancamentoLinha>(
             $"SELECT {Colunas} FROM lancamento WHERE comerciante_id = @comercianteId AND data_competencia = @data::date ORDER BY criado_em",
             new { comercianteId, data = data.ToDateTime(TimeOnly.MinValue) });
-        return linhas.Select(l => l.ParaDominio()).ToList();
+        return linhas.Select(linha => linha.ParaDominio()).ToList();
     }
 
     public async Task<bool> ExisteEstornoAsync(Guid lancamentoId)
     {
-        await using var con = await dataSource.OpenConnectionAsync();
-        return await con.ExecuteScalarAsync<bool>(
+        await using var conexao = await dataSource.OpenConnectionAsync();
+        return await conexao.ExecuteScalarAsync<bool>(
             "SELECT EXISTS (SELECT 1 FROM lancamento WHERE estorno_de = @lancamentoId)", new { lancamentoId });
     }
 }

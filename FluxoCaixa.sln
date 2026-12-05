@@ -13,6 +13,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FluxoCaixa.Consolidado.Work
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FluxoCaixa.Testes", "tests\FluxoCaixa.Testes\FluxoCaixa.Testes.csproj", "{EAA6CAE4-1B8C-4F65-A3F8-4338BB2FF5D2}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FluxoCaixa.Testes.Integracao", "tests\FluxoCaixa.Testes.Integracao\FluxoCaixa.Testes.Integracao.csproj", "{88FA8501-9CB3-465C-90A2-14506861FCCF}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -39,5 +41,9 @@ Global
 		{EAA6CAE4-1B8C-4F65-A3F8-4338BB2FF5D2}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{EAA6CAE4-1B8C-4F65-A3F8-4338BB2FF5D2}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{EAA6CAE4-1B8C-4F65-A3F8-4338BB2FF5D2}.Release|Any CPU.Build.0 = Release|Any CPU
+		{88FA8501-9CB3-465C-90A2-14506861FCCF}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{88FA8501-9CB3-465C-90A2-14506861FCCF}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{88FA8501-9CB3-465C-90A2-14506861FCCF}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{88FA8501-9CB3-465C-90A2-14506861FCCF}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal

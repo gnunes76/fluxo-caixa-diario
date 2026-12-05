@@ -16,11 +16,11 @@ builder.Services.AddMemoryCache();
 builder.Services.AddAutenticacaoFluxoCaixa(builder.Configuration);
 builder.Services.AddHealthChecks();
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen(c =>
+builder.Services.AddSwaggerGen(opcoes =>
 {
-    c.SwaggerDoc("v1", new OpenApiInfo { Title = "API de Consolidado", Version = "v1" });
-    c.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme { Type = SecuritySchemeType.Http, Scheme = "bearer", BearerFormat = "JWT" });
-    c.AddSecurityRequirement(documento => new OpenApiSecurityRequirement { [new OpenApiSecuritySchemeReference("Bearer", documento)] = [] });
+    opcoes.SwaggerDoc("v1", new OpenApiInfo { Title = "API de Consolidado", Version = "v1" });
+    opcoes.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme { Type = SecuritySchemeType.Http, Scheme = "bearer", BearerFormat = "JWT" });
+    opcoes.AddSecurityRequirement(documento => new OpenApiSecurityRequirement { [new OpenApiSecuritySchemeReference("Bearer", documento)] = [] });
 });
 
 var app = builder.Build();

@@ -7,7 +7,7 @@
 <!--
   Painel de testes do ambiente local (uma página, sem framework e sem build).
   Servido pelo balanceador Nginx em /painel/. Usa só o que já existe:
-  /dev/token e /lancamentos (API de Lançamentos), /consolidado/{data} (API de Consolidado)
+  /dev/token, /lancamentos e /lancamentos/reprocessamento (API de Lançamentos), /consolidado/{data} (API de Consolidado)
   e a API do painel do RabbitMQ para contar as mensagens nas filas.
 -->
 <style>
@@ -80,6 +80,8 @@
       <div class="numero"><small>Lançamentos</small><b id="quantidade">–</b></div>
     </div>
     <p class="suave" id="atualizado">O saldo é eventual: aparece logo depois de o consolidador processar o evento.</p>
+    <button id="btnReprocessar">Reprocessar o dia</button>
+    <p class="suave">Reenvia os eventos do dia e reconstrói o saldo; é idempotente, então o saldo correto não muda.</p>
   </section>
 
   <section>
@@ -105,17 +107,18 @@
 <script>
   const FILA = 'consolidado.lancamentos';
   const DLQ = 'consolidado.lancamentos.dlq';
-  const $ = id => document.getElementById(id);
-  const reais = v => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-  const hojeLocal = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
+  const elemento = id => document.getElementById(id);
+  const reais = valor => Number(valor).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  // "Hoje" no fuso de quem usa o painel (o do comerciante), e não em UTC.
+  const hojeLocal = () => { const agora = new Date(); agora.setMinutes(agora.getMinutes() - agora.getTimezoneOffset()); return agora.toISOString().slice(0, 10); };
   let token = null;
   let ultimaLista = '';   // só redesenha a tabela quando ela muda (não "rouba" o clique)
 
-  $('data').value = hojeLocal();
+  elemento('data').value = hojeLocal();
 
   function mensagem(texto, ok) {
-    $('mensagem').textContent = texto;
-    $('mensagem').className = ok ? 'ok' : 'erro';
+    elemento('mensagem').textContent = texto;
+    elemento('mensagem').className = ok ? 'ok' : 'erro';
   }
 
   async function chamar(url, opcoes = {}) {
@@ -134,100 +137,107 @@
     return '';
   }
 
-  $('btnToken').onclick = async () => {
-    const r = await chamar('/dev/token', { method: 'POST', body: JSON.stringify({ comercianteId: $('comerciante').value.trim() }) });
-    if (r.ok && r.corpo && r.corpo.token) {
-      token = r.corpo.token;
+  elemento('btnToken').onclick = async () => {
+    const resposta = await chamar('/dev/token', { method: 'POST', body: JSON.stringify({ comercianteId: elemento('comerciante').value.trim() }) });
+    if (resposta.ok && resposta.corpo && resposta.corpo.token) {
+      token = resposta.corpo.token;
       ultimaLista = '';
-      $('estadoToken').textContent = 'token de ' + $('comerciante').value.trim();
-      $('estadoToken').className = 'ok';
+      elemento('estadoToken').textContent = 'token de ' + elemento('comerciante').value.trim();
+      elemento('estadoToken').className = 'ok';
       atualizar();
     } else {
-      $('estadoToken').textContent = 'falha ao gerar token (HTTP ' + r.status + ')';
-      $('estadoToken').className = 'erro';
+      elemento('estadoToken').textContent = 'falha ao gerar token (HTTP ' + resposta.status + ')';
+      elemento('estadoToken').className = 'erro';
     }
   };
 
-  $('btnLancar').onclick = async () => {
+  elemento('btnLancar').onclick = async () => {
     if (!token) return mensagem('Gere o token primeiro (passo 1).', false);
-    const r = await chamar('/lancamentos', { method: 'POST', body: JSON.stringify({
-      tipo: $('tipo').value, valor: Number($('valor').value), dataCompetencia: $('data').value, descricao: $('descricao').value
+    const resposta = await chamar('/lancamentos', { method: 'POST', body: JSON.stringify({
+      tipo: elemento('tipo').value, valor: Number(elemento('valor').value), dataCompetencia: elemento('data').value, descricao: elemento('descricao').value
     }) });
-    if (r.status === 201) mensagem('Registrado: ' + $('tipo').selectedOptions[0].text + ' de ' + reais(r.corpo.valor) + '. O saldo atualiza em instantes.', true);
-    else mensagem('Não registrado (HTTP ' + r.status + '). ' + erros(r.corpo), false);
+    if (resposta.status === 201) mensagem('Registrado: ' + elemento('tipo').selectedOptions[0].text + ' de ' + reais(resposta.corpo.valor) + '. O saldo atualiza em instantes.', true);
+    else mensagem('Não registrado (HTTP ' + resposta.status + '). ' + erros(resposta.corpo), false);
     atualizar();
   };
 
   async function estornar(id) {
-    const r = await chamar('/lancamentos/' + id + '/estorno', { method: 'POST' });
-    if (r.status === 201) mensagem('Estorno registrado.', true);
-    else if (r.status === 409) mensagem('Não estornado (409): ' + erros(r.corpo), false);
-    else mensagem('Não estornado (HTTP ' + r.status + ').', false);
+    const resposta = await chamar('/lancamentos/' + id + '/estorno', { method: 'POST' });
+    if (resposta.status === 201) mensagem('Estorno registrado.', true);
+    else if (resposta.status === 409) mensagem('Não estornado (409): ' + erros(resposta.corpo), false);
+    else mensagem('Não estornado (HTTP ' + resposta.status + ').', false);
     atualizar();
   }
 
+  elemento('btnReprocessar').onclick = async () => {
+    if (!token) return mensagem('Gere o token primeiro (passo 1).', false);
+    const resposta = await chamar('/lancamentos/reprocessamento?data=' + elemento('data').value, { method: 'POST' });
+    if (resposta.status === 202) mensagem('Reprocessamento pedido: ' + resposta.corpo.eventosReenviados + ' evento(s) reenviado(s). O saldo é reconstruído em instantes.', true);
+    else mensagem('Reprocessamento recusado (HTTP ' + resposta.status + '). ' + erros(resposta.corpo), false);
+  };
+
   async function atualizarSaldo() {
-    const r = await chamar('/painel/api/consolidado/' + $('data').value);
-    if (!r.ok) return;
-    $('creditos').textContent = reais(r.corpo.totalCreditos);
-    $('debitos').textContent = reais(r.corpo.totalDebitos);
-    $('saldo').textContent = reais(r.corpo.saldo);
-    $('quantidade').textContent = r.corpo.quantidadeLancamentos;
-    $('atualizado').textContent = r.corpo.atualizadoEm
-      ? 'Atualizado pelo consolidador às ' + new Date(r.corpo.atualizadoEm).toLocaleTimeString('pt-BR') + ' (cache de até 5 s).'
+    const resposta = await chamar('/painel/api/consolidado/' + elemento('data').value);
+    if (!resposta.ok) return;
+    elemento('creditos').textContent = reais(resposta.corpo.totalCreditos);
+    elemento('debitos').textContent = reais(resposta.corpo.totalDebitos);
+    elemento('saldo').textContent = reais(resposta.corpo.saldo);
+    elemento('quantidade').textContent = resposta.corpo.quantidadeLancamentos;
+    elemento('atualizado').textContent = resposta.corpo.atualizadoEm
+      ? 'Atualizado pelo consolidador às ' + new Date(resposta.corpo.atualizadoEm).toLocaleTimeString('pt-BR') + ' (cache de até 5 s).'
       : 'Ainda não há saldo para este dia.';
   }
 
   async function atualizarLista() {
-    const r = await chamar('/lancamentos?data=' + $('data').value);
-    if (!r.ok) return;
-    const assinatura = JSON.stringify(r.corpo);
+    const resposta = await chamar('/lancamentos?data=' + elemento('data').value);
+    if (!resposta.ok) return;
+    const assinatura = JSON.stringify(resposta.corpo);
     if (assinatura === ultimaLista) return;
     ultimaLista = assinatura;
-    const estornados = new Set(r.corpo.filter(l => l.estornoDe).map(l => l.estornoDe));
-    const corpo = $('lista');
+    const estornados = new Set(resposta.corpo.filter(item => item.estornoDe).map(item => item.estornoDe));
+    const corpo = elemento('lista');
     corpo.textContent = '';
-    if (r.corpo.length === 0) {
+    if (resposta.corpo.length === 0) {
       corpo.innerHTML = '<tr><td colspan="5" class="suave">Nenhum lançamento neste dia.</td></tr>';
       return;
     }
-    for (const l of r.corpo.sort((a, b) => a.criadoEm < b.criadoEm ? 1 : -1)) {
-      const tr = document.createElement('tr');
-      const celula = (texto, classe) => { const td = document.createElement('td'); td.textContent = texto; if (classe) td.className = classe; tr.appendChild(td); return td; };
-      celula(new Date(l.criadoEm).toLocaleTimeString('pt-BR'));
-      celula(l.tipo === 'Credito' ? 'Crédito' : 'Débito', l.tipo === 'Credito' ? 'ok' : 'erro');
-      celula((l.estornoDe ? '[estorno] ' : '') + (l.descricao || ''));
-      celula(reais(l.valor), 'valor');
+    for (const lancamento of resposta.corpo.sort((primeiro, segundo) => primeiro.criadoEm < segundo.criadoEm ? 1 : -1)) {
+      const linha = document.createElement('tr');
+      const celula = (texto, classe) => { const coluna = document.createElement('td'); coluna.textContent = texto; if (classe) coluna.className = classe; linha.appendChild(coluna); return coluna; };
+      celula(new Date(lancamento.criadoEm).toLocaleTimeString('pt-BR'));
+      celula(lancamento.tipo === 'Credito' ? 'Crédito' : 'Débito', lancamento.tipo === 'Credito' ? 'ok' : 'erro');
+      celula((lancamento.estornoDe ? '[estorno] ' : '') + (lancamento.descricao || ''));
+      celula(reais(lancamento.valor), 'valor');
       const acao = celula('');
-      if (!l.estornoDe && !estornados.has(l.id)) {
-        const b = document.createElement('button');
-        b.textContent = 'Estornar';
-        b.onclick = () => estornar(l.id);
-        acao.appendChild(b);
-      } else if (estornados.has(l.id)) {
+      if (!lancamento.estornoDe && !estornados.has(lancamento.id)) {
+        const botao = document.createElement('button');
+        botao.textContent = 'Estornar';
+        botao.onclick = () => estornar(lancamento.id);
+        acao.appendChild(botao);
+      } else if (estornados.has(lancamento.id)) {
         acao.textContent = 'estornado';
         acao.className = 'suave';
       }
-      corpo.appendChild(tr);
+      corpo.appendChild(linha);
     }
   }
 
   async function atualizarFilas() {
     try {
-      const r = await fetch('/painel/api/filas');
-      if (!r.ok) throw new Error();
-      const filas = await r.json();
-      const fila = filas.find(f => f.name === FILA) || {};
-      const dlq = filas.find(f => f.name === DLQ) || {};
-      $('filaMsgs').textContent = fila.messages ?? 0;
-      $('filaConsumidores').textContent = fila.consumers ?? 0;
-      $('dlqMsgs').textContent = dlq.messages ?? 0;
+      const resposta = await fetch('/painel/api/filas');
+      if (!resposta.ok) throw new Error();
+      const filas = await resposta.json();
+      const fila = filas.find(item => item.name === FILA) || {};
+      const dlq = filas.find(item => item.name === DLQ) || {};
+      elemento('filaMsgs').textContent = fila.messages ?? 0;
+      elemento('filaConsumidores').textContent = fila.consumers ?? 0;
+      elemento('dlqMsgs').textContent = dlq.messages ?? 0;
       const problema = (dlq.messages || 0) > 0 || !fila.consumers;
-      $('filaSituacao').textContent = problema ? 'atenção' : 'normal';
-      $('filaSituacao').className = problema ? 'erro' : 'ok';
+      elemento('filaSituacao').textContent = problema ? 'atenção' : 'normal';
+      elemento('filaSituacao').className = problema ? 'erro' : 'ok';
     } catch {
-      $('filaSituacao').textContent = 'sem acesso';
-      $('filaSituacao').className = 'erro';
+      elemento('filaSituacao').textContent = 'sem acesso';
+      elemento('filaSituacao').className = 'erro';
     }
   }
 
@@ -236,7 +246,7 @@
     if (token) { atualizarSaldo(); atualizarLista(); }
   }
 
-  $('data').onchange = () => { ultimaLista = ''; atualizar(); };
+  elemento('data').onchange = () => { ultimaLista = ''; atualizar(); };
   atualizar();
   setInterval(atualizar, 3000);
 </script>

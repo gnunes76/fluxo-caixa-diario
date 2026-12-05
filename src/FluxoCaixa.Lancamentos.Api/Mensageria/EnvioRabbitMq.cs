@@ -4,7 +4,8 @@ using RabbitMQ.Client;
 
 namespace FluxoCaixa.Lancamentos.Api.Mensageria;
 
-public sealed record EventoPendente(Guid EventId, string Payload);
+/// <summary>Um evento do outbox pronto para envio: o id (para rastreio e idempotência), o tipo (define a rota) e o JSON.</summary>
+public sealed record EventoPendente(Guid EventId, string TipoEvento, string Payload);
 
 /// <summary>
 /// Porta de saída para a mensageria (DIP). Trocar RabbitMQ por Pub/Sub = nova implementação desta interface.
@@ -15,7 +16,11 @@ public interface IEnvioDeEventos
     void Enviar(IReadOnlyList<EventoPendente> eventos);
 }
 
-public sealed class EnvioRabbitMq(IConfiguration cfg) : IEnvioDeEventos, IDisposable
+/// <summary>
+/// Envio ao RabbitMQ com publisher confirms. Mantém uma conexão aberta entre os lotes e a recria
+/// depois de qualquer falha; usada por um único publicador por instância, por isso sem concorrência.
+/// </summary>
+public sealed class EnvioRabbitMq(IConfiguration configuracao) : IEnvioDeEventos, IDisposable
 {
     private IConnection? _conexao;
     private IModel? _canal;
@@ -25,14 +30,15 @@ public sealed class EnvioRabbitMq(IConfiguration cfg) : IEnvioDeEventos, IDispos
         try
         {
             var canal = Canal();
-            foreach (var e in eventos)
+            foreach (var evento in eventos)
             {
-                var props = canal.CreateBasicProperties();
-                props.Persistent = true;                 // sobrevive a reinício do broker
-                props.MessageId = e.EventId.ToString();
-                props.Type = LancamentoRegistrado.Nome;
-                props.ContentType = "application/json";
-                canal.BasicPublish(Topologia.Exchange, Topologia.ChaveLancamentoRegistrado, props, Encoding.UTF8.GetBytes(e.Payload));
+                var propriedades = canal.CreateBasicProperties();
+                propriedades.Persistent = true;                 // sobrevive a reinício do broker
+                propriedades.MessageId = evento.EventId.ToString();
+                propriedades.Type = evento.TipoEvento;           // o consumidor escolhe o tratamento por aqui
+                propriedades.ContentType = "application/json";
+                canal.BasicPublish(Topologia.Exchange, Topologia.ChaveDoEvento(evento.TipoEvento), propriedades,
+                    Encoding.UTF8.GetBytes(evento.Payload));
             }
             canal.WaitForConfirmsOrDie(TimeSpan.FromSeconds(10)); // o broker confirmou que guardou
         }
@@ -47,7 +53,7 @@ public sealed class EnvioRabbitMq(IConfiguration cfg) : IEnvioDeEventos, IDispos
     {
         if (_canal is { IsOpen: true }) return _canal;
         Fechar();
-        _conexao = Topologia.Conectar(cfg["RabbitMq:Uri"]!, "lancamentos-api");
+        _conexao = Topologia.Conectar(configuracao["RabbitMq:Uri"]!, "lancamentos-api");
         _canal = _conexao.CreateModel();
         _canal.ConfirmSelect();
         Topologia.Declarar(_canal);

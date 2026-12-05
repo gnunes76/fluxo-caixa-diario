@@ -14,25 +14,25 @@ namespace FluxoCaixa.Comum;
 /// </summary>
 public static class Autenticacao
 {
-    public static IServiceCollection AddAutenticacaoFluxoCaixa(this IServiceCollection services, IConfiguration cfg)
+    public static IServiceCollection AddAutenticacaoFluxoCaixa(this IServiceCollection services, IConfiguration configuracao)
     {
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-            .AddJwtBearer(o =>
+            .AddJwtBearer(opcoes =>
             {
-                o.MapInboundClaims = false; // mantém o "sub" com esse nome
-                var authority = cfg["Jwt:Authority"];
-                if (!string.IsNullOrWhiteSpace(authority))
+                opcoes.MapInboundClaims = false; // mantém o "sub" com esse nome
+                var provedor = configuracao["Jwt:Authority"];
+                if (!string.IsNullOrWhiteSpace(provedor))
                 {
-                    o.Authority = authority;
-                    o.Audience = cfg["Jwt:Audience"];
+                    opcoes.Authority = provedor;
+                    opcoes.Audience = configuracao["Jwt:Audience"];
                 }
                 else
                 {
-                    o.TokenValidationParameters = new TokenValidationParameters
+                    opcoes.TokenValidationParameters = new TokenValidationParameters
                     {
-                        ValidIssuer = cfg["Jwt:Issuer"],
-                        ValidAudience = cfg["Jwt:Audience"],
-                        IssuerSigningKey = ChaveDev(cfg),
+                        ValidIssuer = configuracao["Jwt:Issuer"],
+                        ValidAudience = configuracao["Jwt:Audience"],
+                        IssuerSigningKey = ChaveDev(configuracao),
                         ValidateIssuer = true,
                         ValidateAudience = true,
                         ValidateLifetime = true,
@@ -49,17 +49,17 @@ public static class Autenticacao
         usuario.FindFirst("sub")?.Value ?? throw new InvalidOperationException("Token sem a claim 'sub'.");
 
     /// <summary>Somente para o ambiente Development (ver ADR-0006).</summary>
-    public static string GerarTokenDev(IConfiguration cfg, string comercianteId) =>
+    public static string GerarTokenDev(IConfiguration configuracao, string comercianteId) =>
         new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
         {
-            Issuer = cfg["Jwt:Issuer"],
-            Audience = cfg["Jwt:Audience"],
+            Issuer = configuracao["Jwt:Issuer"],
+            Audience = configuracao["Jwt:Audience"],
             Expires = DateTime.UtcNow.AddHours(8),
             Claims = new Dictionary<string, object> { ["sub"] = comercianteId },
-            SigningCredentials = new SigningCredentials(ChaveDev(cfg), SecurityAlgorithms.HmacSha256)
+            SigningCredentials = new SigningCredentials(ChaveDev(configuracao), SecurityAlgorithms.HmacSha256)
         });
 
-    private static SymmetricSecurityKey ChaveDev(IConfiguration cfg) =>
-        new(Encoding.UTF8.GetBytes(cfg["Jwt:ChaveDev"]
+    private static SymmetricSecurityKey ChaveDev(IConfiguration configuracao) =>
+        new(Encoding.UTF8.GetBytes(configuracao["Jwt:ChaveDev"]
             ?? throw new InvalidOperationException("Configure Jwt:Authority (produção) ou Jwt:ChaveDev (local).")));
 }

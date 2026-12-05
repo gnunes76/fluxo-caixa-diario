@@ -3,10 +3,12 @@ using Npgsql;
 
 namespace FluxoCaixa.Lancamentos.Api.Mensageria;
 
-public sealed class Pendente
+/// <summary>Linha pendente do outbox como o Dapper a lê (só o que é preciso para enviar e depois marcar).</summary>
+public sealed class LinhaOutbox
 {
     public long Id { get; set; }
     public Guid EventId { get; set; }
+    public string TipoEvento { get; set; } = "";
     public string Payload { get; set; } = "";
 }
 
@@ -32,9 +34,9 @@ public sealed class PublicadorOutbox(NpgsqlDataSource dataSource, IEnvioDeEvento
                 if (publicados < Lote) await Task.Delay(TimeSpan.FromMilliseconds(500), parar);
             }
             catch (OperationCanceledException) when (parar.IsCancellationRequested) { }
-            catch (Exception ex)
+            catch (Exception erro)
             {
-                log.LogWarning(ex, "Falha ao publicar o outbox; nova tentativa em {Espera}s", espera.TotalSeconds);
+                log.LogWarning(erro, "Falha ao publicar o outbox; nova tentativa em {Espera}s", espera.TotalSeconds);
                 await Task.Delay(espera, parar);
                 espera = TimeSpan.FromSeconds(Math.Min(espera.TotalSeconds * 2, 30)); // espera crescente
             }
@@ -43,29 +45,29 @@ public sealed class PublicadorOutbox(NpgsqlDataSource dataSource, IEnvioDeEvento
 
     private async Task<int> PublicarLoteAsync()
     {
-        await using var con = await dataSource.OpenConnectionAsync();
-        await using var tx = await con.BeginTransactionAsync();
+        await using var conexao = await dataSource.OpenConnectionAsync();
+        await using var transacao = await conexao.BeginTransactionAsync();
 
-        var pendentes = (await con.QueryAsync<Pendente>("""
-            SELECT id AS Id, event_id AS EventId, payload::text AS Payload
+        var pendentes = (await conexao.QueryAsync<LinhaOutbox>("""
+            SELECT id AS Id, event_id AS EventId, tipo_evento AS TipoEvento, payload::text AS Payload
             FROM outbox
             WHERE publicado_em IS NULL
             ORDER BY id
             LIMIT @Lote
             FOR UPDATE SKIP LOCKED
-            """, new { Lote }, tx)).ToList();
+            """, new { Lote }, transacao)).ToList();
 
         if (pendentes.Count == 0)
         {
-            await tx.CommitAsync();
+            await transacao.CommitAsync();
             return 0;
         }
 
-        envio.Enviar(pendentes.Select(p => new EventoPendente(p.EventId, p.Payload)).ToList());
+        envio.Enviar(pendentes.Select(pendente => new EventoPendente(pendente.EventId, pendente.TipoEvento, pendente.Payload)).ToList());
 
-        await con.ExecuteAsync("UPDATE outbox SET publicado_em = now() WHERE id = @Id",
-            pendentes.Select(p => new { p.Id }), tx);
-        await tx.CommitAsync();
+        await conexao.ExecuteAsync("UPDATE outbox SET publicado_em = now() WHERE id = @Id",
+            pendentes.Select(pendente => new { pendente.Id }), transacao);
+        await transacao.CommitAsync();
 
         log.LogInformation("Outbox: {Quantidade} evento(s) publicado(s)", pendentes.Count);
         return pendentes.Count;

@@ -11,7 +11,16 @@ public enum TipoLancamento
 }
 
 /// <summary>
-/// Único contrato entre os domínios Lançamentos e Consolidação.
+/// Formato único dos eventos na fila (JSON com nomes em camelCase), para publicador e consumidor
+/// nunca divergirem na serialização.
+/// </summary>
+public static class FormatoEventos
+{
+    public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+}
+
+/// <summary>
+/// Principal contrato entre os domínios Lançamentos e Consolidação: um lançamento foi registrado.
 /// Versionado: consumidores ignoram campos que não conhecem.
 /// </summary>
 public sealed record LancamentoRegistrado(
@@ -26,10 +35,8 @@ public sealed record LancamentoRegistrado(
 {
     public const string Nome = "LancamentoRegistrado";
 
-    public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
-
-    public string ParaJson() => JsonSerializer.Serialize(this, Json);
+    public string ParaJson() => JsonSerializer.Serialize(this, FormatoEventos.Json);
 
     public static LancamentoRegistrado? DeJson(string json) =>
-        JsonSerializer.Deserialize<LancamentoRegistrado>(json, Json);
+        JsonSerializer.Deserialize<LancamentoRegistrado>(json, FormatoEventos.Json);
 }

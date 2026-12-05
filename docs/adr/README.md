@@ -11,3 +11,5 @@ Cada decisão relevante tem uma página: contexto, decisão, alternativas consid
 | [0005](0005-stack-tecnologica.md) | .NET 10, PostgreSQL, RabbitMQ, Dapper | Aceita |
 | [0006](0006-seguranca-oidc-jwt.md) | OAuth2/OIDC com JWT; gateway e WAF na borda | Aceita |
 | [0007](0007-ddd-e-solid-pragmaticos.md) | DDD e SOLID aplicados de forma pragmática | Aceita |
+| [0008](0008-reprocessamento-do-dia.md) | Reprocessamento do dia: reenvio dos eventos + reconstrução do saldo | Aceita |
+| [0009](0009-datas-utc-e-fuso-do-comerciante.md) | Instantes em UTC; "hoje" no fuso do comerciante | Aceita |

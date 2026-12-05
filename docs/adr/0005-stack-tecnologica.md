@@ -10,7 +10,7 @@
 | Banco | **PostgreSQL 16** | Sem licença; `ON CONFLICT` e `SKIP LOCKED` nativos; gerenciado no GCP (Cloud SQL). | SQL Server (licença), NoSQL (sem necessidade; dados são relacionais e transacionais). |
 | Mensageria | **RabbitMQ** (AMQP), filas duráveis, DLQ | Simples de rodar localmente e de explicar; confirmações e DLQ prontas. | **Pub/Sub** em produção no GCP (menos operação e custo); Kafka (desproporcional ao volume). |
 | Balanceador local | **Nginx** | Mostra a "farm" no Docker Compose com uma configuração de poucas linhas. | Traefik, HAProxy. |
-| Testes | xUnit; k6 para carga | Padrão de mercado; k6 roda em contêiner, sem instalação. | NUnit, JMeter. |
+| Testes | xUnit (unitários); **Testcontainers** (integração com PostgreSQL e RabbitMQ reais); k6 para carga | Padrão de mercado. O Testcontainers sobe contêineres descartáveis com as mesmas imagens do ambiente; o k6 roda em contêiner, sem instalação. | NUnit; banco em memória (não testa o SQL real); JMeter. |
 
 ## Consequências
 - (+) Tudo gratuito e reproduzível com `docker compose up`.

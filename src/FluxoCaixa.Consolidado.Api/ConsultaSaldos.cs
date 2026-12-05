@@ -3,6 +3,7 @@ using Npgsql;
 
 namespace FluxoCaixa.Consolidado.Api;
 
+/// <summary>Formato de saída do saldo do dia na API (o relatório pedido no enunciado).</summary>
 public sealed record SaldoDiarioResposta(
     DateOnly Data, decimal TotalCreditos, decimal TotalDebitos, decimal Saldo,
     int QuantidadeLancamentos, DateTime? AtualizadoEm);
@@ -13,6 +14,7 @@ public interface IConsultaSaldos
     Task<SaldoDiarioResposta> ObterAsync(string comercianteId, DateOnly data);
 }
 
+/// <summary>Linha de saldo_diario como o Dapper a lê; sem linha, o dia ainda não tem lançamentos (saldo zero).</summary>
 public sealed class SaldoLinha
 {
     public decimal TotalCreditos { get; set; }
@@ -26,8 +28,8 @@ public sealed class ConsultaSaldosPostgres(NpgsqlDataSource dataSource) : IConsu
 {
     public async Task<SaldoDiarioResposta> ObterAsync(string comercianteId, DateOnly data)
     {
-        await using var con = await dataSource.OpenConnectionAsync();
-        var linha = await con.QuerySingleOrDefaultAsync<SaldoLinha>("""
+        await using var conexao = await dataSource.OpenConnectionAsync();
+        var linha = await conexao.QuerySingleOrDefaultAsync<SaldoLinha>("""
             SELECT total_creditos AS TotalCreditos, total_debitos AS TotalDebitos,
                    quantidade_lancamentos AS QuantidadeLancamentos, atualizado_em AS AtualizadoEm
             FROM saldo_diario

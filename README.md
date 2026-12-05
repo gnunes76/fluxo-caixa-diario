@@ -4,7 +4,7 @@ Solução para o desafio de arquitetura de soluções: um comerciante registra *
 
 **Em uma frase:** dois serviços com bancos próprios, ligados por eventos assíncronos (fila + padrão Outbox). Se o consolidado cair, os lançamentos continuam funcionando, e o saldo se atualiza sozinho quando ele volta.
 
-![Contêineres](https://www.plantuml.com/plantuml/svg/VLHTQjj047xNAQRkYqJJ148UGbjA7DdvGx5bIsdearbBQsU9j6jsLwxJKkWTUeBGXq2Wfz1DUfBEIh8iAoOW4DBEpFVDDz_iYT94wYnDuF1z9BYcZ5D9bVM6yIZ9OWgVtAC3zsZYuXanPvyjh_jrU1DElFvPE1bVdb-4jcDffXCAW_plac8b-FVhDvYC_Baizm7Eacmb0EkvXAq8z5Z-A9cmB9zA9RWTYPJAY14ai0STT_FLmSyndJEb9O64yFo9f9HheO02ybLPeWa8K2I9nNx7iO87fMawwQ-qpU859ljIB6aifC5cCQQocCH5sM4tqtU71yFBdek9wynJaV6Oo0TxPXXZs3RpZWC_B81Q3fiic4TuX85T_zA4UGsI1iPzkmVTmDyVz4DCanIEpTyl944YsCHSakLsPnzXaKqJ5k7ficnrGHC18jDJiJ8zDk1xKpkULlYd-1Ax6FX2wRcamSWpNyrJi6Tcve1CbbGQOHoaj1DfbD6CsZEM4AC9lWnIHR0O4fbEcRuULH1HYR0UNIp0ZZEPFw8_77W7FM_Kgcz_4_AUocBwN0cZ3avjBM2XtZ7S5Z7cPtTHA1IHU2qJyCe6O1w6D97WJCYKcBcd2w4nYkxIpm1kz1FG8F1Ilg24AFqBT3CZAIAg5EQeTcTeaGgYiaWBOBT3t9QxQqopBDXuT8SRa4aj78FtqxB6DDdUeuqrwmrgB4tISib56Fh1mLKm7E1yhcv3BBghOjN9ItQ5wAyKgjdKXZrlMn_ZI-y19v1IXQD3qboH_2d_KqXbXj0gLrdIhtPcb_SAmroF_2grpAZzrkTQqZbfchaHl0whRTBL6UxkTrBrRJVCvRoWMERKkLx-l3tChOJ9pQQhylAgRWajxYalY5MNLHrSrdqzs0ekXhTuNP_t1psygayeZ_6-j_u3)
+![Contêineres](https://www.plantuml.com/plantuml/svg/bLLBRjim4Dth55Dt8wDfViYgAOeuilCf75ksd0PT6RH8EqHaKYKfrsbHe7Ve2O8k0WJegaVGJNgI3YLPbfKqG041WZI_Ds_Ua4VQ46MIUGJxhqCf3EE2AQQT5ro4KK8PlFKETho3iOSsOctld6xhO_zoDEvsJaRZuVdfsSXjEeQRY44l_RLWc0d-VFy1DY9zoDEzWPCeMKh0V1xXIm9jdjufBXt7PqfBuOPopbJ82GBOWeQt_chWvv3Dk3QAG4H4Ua_cJ1YfWG7YrKba24ZG9A9okz5qWbjjs7pSMHgNqnY3VIKNZ4fbQtEAePmIcgNjjn9plR_JFszx6BYAF9Q9e4JTkbEB6DqsaJUQyDK1AEbmISoxH8JesFBFhLkt0jAMyLvkGIlmjtkT4OOf1dkxzlS74Y4Ix6Aco6ApjKE8aqd4GxGkybvZ5acGYPd8fMsoKhyzSUca072CB_aK15zgCrCi67JjLzKAxjGE7H39WYdBJ1CXFLbfaB24kLCU4KiAlcob0c0s9JAPS7CnA4g4UONLxAZ4l4CMAnaohNDR8B59RgpDfObAxnQCwoQyWdPtK2lkVfRgXgbC6q9BIntET4LlnktUBbnbJlPlAyxu2mbTaGYYK0dOXsCJ27ygrPnOMSnZQT2B7O9YLbP6fRyvP8xmAI42Os96UQwnElqMqff-2HM8ZzaFSWov_g5a44Y6cDgHJ8ZE9hA2agJtwK_Ph5E2oYig5yghrVs7yBpQrfHOx18YO-4rRbQYJ5xmc-CCMRIvdsl9bvjPMSQe9hwpqSWFTju7_HvEzltL29C-bR5evJ6wR0ZF92hHb7jmMjyezCyb3OB0d6cSEO8MccJ4PbF1uTJI5KhtYrNyNqbdAhmO-4NQF5kfueumYir8TNygpYktKbeja-1nyOKKdBWLnJOVmSzZojXk-h0vw8s0yUMwu_p0B0uc8s-Oo80L1sJfdETztja9plfNU4MSTdfjl1wEcA1unpX_0G)
 
 ## Documentação
 | Documento | Conteúdo |
@@ -21,13 +21,13 @@ Solução para o desafio de arquitetura de soluções: um comerciante registra *
 |---|---|---|
 | Lançamentos não pode cair se o consolidado cair | Fila + Outbox; Lançamentos não chama o consolidado | `scripts/teste-resiliencia.ps1` |
 | 50 req/s no consolidado, máx. 5% de perda | Saldo pré-calculado + cache + 2 instâncias | `docker compose --profile carga run --rm k6` |
-| Nenhum lançamento perdido nem contado duas vezes | Outbox (pelo menos uma vez) + consumidor idempotente | Teste de resiliência e testes unitários |
+| Nenhum lançamento perdido nem contado duas vezes | Outbox (pelo menos uma vez) + consumidor idempotente + reprocessamento do dia | Testes de integração (reentrega, DLQ, reprocessamento) e teste de resiliência |
 
 ## Tecnologias
-C# / .NET 10 LTS (ASP.NET Core minimal APIs) · PostgreSQL 16 · RabbitMQ 3 · Dapper · Nginx (balanceador local) · xUnit · k6 · Docker Compose · C4-PlantUML.
+C# / .NET 10 LTS (ASP.NET Core minimal APIs) · PostgreSQL 16 · RabbitMQ 3 · Dapper · Nginx (balanceador local) · xUnit · Testcontainers · k6 · Docker Compose · C4-PlantUML.
 
 ## Integração contínua
-A cada push, o GitHub Actions ([ci.yml](.github/workflows/ci.yml)) compila, roda os testes unitários, sobe o ambiente completo e executa os testes de **resiliência** e de **carga**. O resultado fica na aba *Actions* do repositório.
+A cada push, o GitHub Actions ([ci.yml](.github/workflows/ci.yml)) compila, roda os testes **unitários** e de **integração** (PostgreSQL e RabbitMQ reais, via Testcontainers), sobe o ambiente completo e executa os testes de **resiliência** e de **carga**. O resultado fica na aba *Actions* do repositório.
 
 ## Como rodar
 **Sem instalar nada:** abra o repositório no **GitHub Codespaces** (*Code → Codespaces → Create codespace*). O ambiente já vem com .NET 10, Docker e PowerShell ([devcontainer.json](.devcontainer/devcontainer.json)); siga os comandos abaixo no terminal do Codespace.
@@ -44,7 +44,7 @@ Sobem: PostgreSQL, RabbitMQ, **2 instâncias** de cada API, **2 consolidadores**
 
 | Endereço | O quê |
 |---|---|
-| http://localhost:8080/painel/ | **Painel de testes**: gera token, lança, estorna e mostra o saldo do dia e as filas, atualizando sozinho |
+| http://localhost:8080/painel/ | **Painel de testes**: gera token, lança, estorna, reprocessa o dia e mostra o saldo do dia e as filas, atualizando sozinho |
 | http://localhost:8080/swagger | API de Lançamentos (via balanceador) |
 | http://localhost:8081/swagger | API de Consolidado (via balanceador) |
 | http://localhost:15672 | Painel do RabbitMQ (guest / guest) |
@@ -56,15 +56,18 @@ A cada push no `main`, o GitHub Actions publica imagens prontas em `ghcr.io/gnun
 ```powershell
 # 1. Token de desenvolvimento (só existe no ambiente Development)
 $token = (Invoke-RestMethod -Method Post http://localhost:8080/dev/token -ContentType 'application/json' -Body '{"comercianteId":"loja-1"}').token
-$h = @{ Authorization = "Bearer $token" }
-$hoje = (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd')
+$cabecalhos = @{ Authorization = "Bearer $token" }
+$hoje = (Get-Date).ToString('yyyy-MM-dd')   # o dia do caixa no seu fuso (ADR-0009)
 
 # 2. Lançamentos
-Invoke-RestMethod -Method Post http://localhost:8080/lancamentos -Headers $h -ContentType 'application/json' -Body "{""tipo"":""Credito"",""valor"":250.00,""dataCompetencia"":""$hoje"",""descricao"":""Vendas da manhã""}"
-Invoke-RestMethod -Method Post http://localhost:8080/lancamentos -Headers $h -ContentType 'application/json' -Body "{""tipo"":""Debito"",""valor"":80.00,""dataCompetencia"":""$hoje"",""descricao"":""Fornecedor""}"
+Invoke-RestMethod -Method Post http://localhost:8080/lancamentos -Headers $cabecalhos -ContentType 'application/json' -Body "{""tipo"":""Credito"",""valor"":250.00,""dataCompetencia"":""$hoje"",""descricao"":""Vendas da manhã""}"
+Invoke-RestMethod -Method Post http://localhost:8080/lancamentos -Headers $cabecalhos -ContentType 'application/json' -Body "{""tipo"":""Debito"",""valor"":80.00,""dataCompetencia"":""$hoje"",""descricao"":""Fornecedor""}"
 
 # 3. Saldo consolidado (em poucos segundos)
-Invoke-RestMethod http://localhost:8081/consolidado/$hoje -Headers $h
+Invoke-RestMethod http://localhost:8081/consolidado/$hoje -Headers $cabecalhos
+
+# 4. Reprocessar o dia (reenvia os eventos e reconstrói o saldo; repetir não muda um saldo correto)
+Invoke-RestMethod -Method Post "http://localhost:8080/lancamentos/reprocessamento?data=$hoje" -Headers $cabecalhos
 ```
 
 ### Endpoints
@@ -74,17 +77,18 @@ Invoke-RestMethod http://localhost:8081/consolidado/$hoje -Headers $h
 | Lançamentos | `POST /lancamentos/{id}/estorno` | Estorna um lançamento (cria o oposto, ligado ao original; uma vez só) |
 | Lançamentos | `GET /lancamentos/{id}` | Consulta um lançamento |
 | Lançamentos | `GET /lancamentos?data=AAAA-MM-DD` | Lista os lançamentos do dia |
+| Lançamentos | `POST /lancamentos/reprocessamento?data=AAAA-MM-DD` | Reprocessa o dia: reenvia os eventos e pede a reconstrução do saldo (202; idempotente) |
 | Consolidado | `GET /consolidado/{AAAA-MM-DD}` | Saldo do dia: créditos, débitos, saldo, quantidade |
 | Ambos | `GET /health` | Saúde (usado pelo balanceador) |
 
 ### Testes
 ```bash
-# Unitários (sem instalar o .NET, usando a imagem do SDK):
-docker run --rm -v "${PWD}:/src" -w /src mcr.microsoft.com/dotnet/sdk:10.0 dotnet test
-# ou, com o .NET 10 SDK instalado:
+# Unitários e de integração, com o .NET 10 SDK instalado:
 dotnet test
+# Os de integração sobem PostgreSQL e RabbitMQ em contêineres (Testcontainers) e precisam de Docker;
+# numa máquina sem Docker eles aparecem como "pulados", e os unitários rodam normalmente.
 
-# Resiliência (derruba o consolidado, lança, sobe de novo, confere o saldo e testa o estorno):
+# Resiliência (derruba o consolidado, lança, sobe de novo, confere o saldo, o estorno e o reprocessamento):
 pwsh ./scripts/teste-resiliencia.ps1
 
 # Carga (50 req/s por 60 s no consolidado):
@@ -94,17 +98,21 @@ docker compose --profile carga run --rm k6
 ### Operação
 - **Mensagens com erro** vão para a fila `consolidado.lancamentos.dlq` (visível no painel do RabbitMQ). Depois de corrigida a causa, podem ser movidas de volta para `consolidado.lancamentos` pelo próprio painel (*Move messages*). Reprocessar é seguro: o consumidor é idempotente.
 - **Atraso da consolidação:** acompanhar a profundidade da fila e o outbox pendente (`SELECT count(*) FROM outbox WHERE publicado_em IS NULL`).
+- **Saldo de um dia suspeito ou evento perdido:** `POST /lancamentos/reprocessamento?data=AAAA-MM-DD` (ou o botão *Reprocessar o dia* no painel). Reenvia os eventos do dia (os já aplicados são ignorados) e reconstrói o saldo a partir dos eventos aplicados ([ADR-0008](docs/adr/0008-reprocessamento-do-dia.md)).
 
 ## Estrutura
 ```
 src/
-  FluxoCaixa.Comum/              contrato do evento, topologia da fila, autenticação JWT
-  FluxoCaixa.Lancamentos.Api/    API de escrita: Dominio (Lancamento, Dinheiro), Aplicacao (casos de uso),
+  FluxoCaixa.Comum/              contratos dos eventos, topologia da fila, autenticação JWT
+  FluxoCaixa.Lancamentos.Api/    API de escrita: Dominio (Lancamento, Dinheiro, interface do repositório),
+                                 Aplicacao (casos de uso, relógio com o fuso do comerciante),
                                  Dados (repositório + outbox), Mensageria (publicador e envio)
-  FluxoCaixa.Consolidado.Worker/ consolidador: Dominio (CalculoSaldo), Aplicacao (ServicoConsolidacao),
-                                 Dados (repositório idempotente), consumidor da fila
+  FluxoCaixa.Consolidado.Worker/ consolidador: Dominio (CalculoSaldo, interface do repositório),
+                                 Aplicacao (ServicoConsolidacao), Dados (repositório idempotente), consumidor da fila
   FluxoCaixa.Consolidado.Api/    API de leitura do saldo
-tests/FluxoCaixa.Testes/         testes unitários (xUnit)
+tests/
+  FluxoCaixa.Testes/             unitários (xUnit): domínio e casos de uso, sem banco
+  FluxoCaixa.Testes.Integracao/  integração (Testcontainers): SQL, fila, DLQ e reprocessamento
 infra/                           Dockerfile, Nginx, painel de testes (painel/index.html), script do banco, k6
 docs/                            requisitos, arquitetura, ADRs, diagramas C4
 ```

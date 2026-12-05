@@ -3,24 +3,25 @@ using FluxoCaixa.Lancamentos.Api.Dominio;
 
 namespace FluxoCaixa.Testes;
 
+/// <summary>Regras de negócio da entidade Lancamento: criação válida, rejeições e estorno.</summary>
 public class LancamentoTestes
 {
     private static readonly DateOnly Hoje = new(2026, 12, 2);
     private static readonly DateTime Agora = new(2026, 12, 2, 15, 0, 0, DateTimeKind.Utc);
 
-    private static (Lancamento? L, IReadOnlyList<string> Erros) Criar(
+    private static (Lancamento? Lancamento, IReadOnlyList<string> Erros) Criar(
         decimal valor = 10m, DateOnly? data = null, string? descricao = "Venda", TipoLancamento tipo = TipoLancamento.Credito) =>
         Lancamento.Criar("comerciante-1", tipo, valor, data ?? Hoje, descricao, Hoje, Agora);
 
     [Fact]
     public void Lancamento_valido_e_criado_sem_erros()
     {
-        var (l, erros) = Criar(valor: 150.75m);
+        var (lancamento, erros) = Criar(valor: 150.75m);
 
         Assert.Empty(erros);
-        Assert.NotNull(l);
-        Assert.Equal(150.75m, l!.Valor.Montante);
-        Assert.Equal("comerciante-1", l.ComercianteId);
+        Assert.NotNull(lancamento);
+        Assert.Equal(150.75m, lancamento!.Valor.Montante);
+        Assert.Equal("comerciante-1", lancamento.ComercianteId);
     }
 
     [Theory]
@@ -28,43 +29,43 @@ public class LancamentoTestes
     [InlineData(-1)]
     public void Valor_zero_ou_negativo_e_rejeitado(int valor)
     {
-        var (l, erros) = Criar(valor: valor);
-        Assert.Null(l);
-        Assert.Contains(erros, e => e.Contains("maior que zero"));
+        var (lancamento, erros) = Criar(valor: valor);
+        Assert.Null(lancamento);
+        Assert.Contains(erros, erro => erro.Contains("maior que zero"));
     }
 
     [Fact]
     public void Valor_com_mais_de_duas_casas_e_rejeitado()
     {
         var (_, erros) = Criar(valor: 10.123m);
-        Assert.Contains(erros, e => e.Contains("2 casas"));
+        Assert.Contains(erros, erro => erro.Contains("2 casas"));
     }
 
     [Fact]
     public void Data_futura_e_rejeitada()
     {
         var (_, erros) = Criar(data: Hoje.AddDays(1));
-        Assert.Contains(erros, e => e.Contains("futura"));
+        Assert.Contains(erros, erro => erro.Contains("futura"));
     }
 
     [Fact]
     public void Descricao_acima_do_limite_e_rejeitada()
     {
         var (_, erros) = Criar(descricao: new string('x', Lancamento.TamanhoMaximoDescricao + 1));
-        Assert.Contains(erros, e => e.Contains("Descrição"));
+        Assert.Contains(erros, erro => erro.Contains("Descrição"));
     }
 
     [Fact]
     public void Evento_carrega_os_dados_do_lancamento_e_tem_id_proprio()
     {
-        var (l, _) = Criar(valor: 42m, tipo: TipoLancamento.Debito);
-        var evento = l!.ParaEvento();
+        var (lancamento, _) = Criar(valor: 42m, tipo: TipoLancamento.Debito);
+        var evento = lancamento!.ParaEvento();
 
-        Assert.Equal(l.Id, evento.LancamentoId);
+        Assert.Equal(lancamento.Id, evento.LancamentoId);
         Assert.Equal(TipoLancamento.Debito, evento.Tipo);
         Assert.Equal(42m, evento.Valor);
         Assert.NotEqual(Guid.Empty, evento.EventId);
-        Assert.NotEqual(l.Id, evento.EventId);
+        Assert.NotEqual(lancamento.Id, evento.EventId);
     }
 
     [Fact]
@@ -90,6 +91,6 @@ public class LancamentoTestes
         var (estornoDoEstorno, erros) = estorno!.Estornar(Agora);
 
         Assert.Null(estornoDoEstorno);
-        Assert.Contains(erros, e => e.Contains("não pode ser estornado"));
+        Assert.Contains(erros, erro => erro.Contains("não pode ser estornado"));
     }
 }

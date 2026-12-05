@@ -27,11 +27,12 @@ export function setup() {
   const resp = http.post(`${LANC}/dev/token`, JSON.stringify({ comercianteId: 'comerciante-carga' }),
     { headers: { 'Content-Type': 'application/json' } });
   const token = resp.json('token');
-  const hoje = new Date().toISOString().slice(0, 10);
+  // "Hoje" no fuso do comerciante (ADR-0009): Brasília, UTC−3 (sem horário de verão desde 2019).
+  const hoje = new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString().slice(0, 10);
   const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` };
-  for (let i = 0; i < 10; i++) {
+  for (let indice = 0; indice < 10; indice++) {
     http.post(`${LANC}/lancamentos`, JSON.stringify({
-      tipo: i % 3 === 0 ? 'Debito' : 'Credito', valor: 10 + i, dataCompetencia: hoje, descricao: `carga ${i}`,
+      tipo: indice % 3 === 0 ? 'Debito' : 'Credito', valor: 10 + indice, dataCompetencia: hoje, descricao: `carga ${indice}`,
     }), { headers });
   }
   return { token, hoje };
@@ -40,5 +41,5 @@ export function setup() {
 export default function (dados) {
   const resp = http.get(`${CONS}/consolidado/${dados.hoje}`,
     { headers: { Authorization: `Bearer ${dados.token}` } });
-  check(resp, { 'status 200': (r) => r.status === 200 });
+  check(resp, { 'status 200': (resposta) => resposta.status === 200 });
 }

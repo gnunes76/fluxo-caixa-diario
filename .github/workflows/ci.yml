@@ -7,7 +7,7 @@ on:
 
 jobs:
   build-e-testes:
-    name: Build e testes unitários
+    name: Build, testes unitários e de integração
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -16,6 +16,7 @@ jobs:
           dotnet-version: '10.0.x'
       - run: dotnet restore
       - run: dotnet build --no-restore -c Release
+      # Os testes de integração sobem PostgreSQL e RabbitMQ reais com Testcontainers (o runner tem Docker).
       - run: dotnet test --no-build -c Release --logger "console;verbosity=normal"
 
   integracao:
@@ -28,7 +29,7 @@ jobs:
         run: docker compose up --build -d
       - name: Aguardar os serviços
         run: |
-          for i in $(seq 1 60); do
+          for tentativa in $(seq 1 60); do
             if curl -sf http://localhost:8080/health && curl -sf http://localhost:8081/health; then exit 0; fi
             sleep 3
           done
@@ -38,10 +39,10 @@ jobs:
           curl -sf http://localhost:8080/painel/ | grep -q "painel de testes"
           curl -sfI http://localhost:8080/painel/ | grep -qi "content-type: text/html"
           TOKEN=$(curl -sf -X POST http://localhost:8080/dev/token -H 'Content-Type: application/json' -d '{"comercianteId":"painel-ci"}' | sed 's/.*"token":"\([^"]*\)".*/\1/')
-          curl -sf -H "Authorization: Bearer $TOKEN" http://localhost:8080/painel/api/consolidado/$(date +%F) | grep -q '"saldo"'
+          curl -sf -H "Authorization: Bearer $TOKEN" http://localhost:8080/painel/api/consolidado/$(TZ=America/Sao_Paulo date +%F) | grep -q '"saldo"'
           curl -sf http://localhost:8080/swagger/v1/swagger.json | grep -q '"Bearer"'
           curl -sf http://localhost:8081/swagger/v1/swagger.json | grep -q '"Bearer"'
-          for i in $(seq 1 20); do curl -sf http://localhost:8080/painel/api/filas | grep -q '"consolidado.lancamentos"' && exit 0; sleep 3; done
+          for tentativa in $(seq 1 20); do curl -sf http://localhost:8080/painel/api/filas | grep -q '"consolidado.lancamentos"' && exit 0; sleep 3; done
           echo "Painel sem acesso às filas"; exit 1
       - name: Teste de resiliência (consolidado fora, lançamentos continua)
         shell: pwsh

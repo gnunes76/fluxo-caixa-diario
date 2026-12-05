@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Testes de integração: PostgreSQL e RabbitMQ reais em contêineres descartáveis (Testcontainers).
+       Precisam de Docker; sem Docker, aparecem como pulados (ver FatoComDocker). -->
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="Testcontainers.PostgreSql" Version="4.17.0" />
+    <PackageReference Include="Testcontainers.RabbitMq" Version="4.17.0" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\FluxoCaixa.Lancamentos.Api\FluxoCaixa.Lancamentos.Api.csproj" />
+    <ProjectReference Include="..\..\src\FluxoCaixa.Consolidado.Worker\FluxoCaixa.Consolidado.Worker.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- O mesmo script de banco do ambiente real: os testes validam o esquema de verdade. -->
+    <None Include="..\..\infra\db\init.sql" Link="init.sql" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>
