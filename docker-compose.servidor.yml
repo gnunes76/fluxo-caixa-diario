@@ -23,6 +23,10 @@ services:
     environment:
       POSTGRES_USER: fluxo
       POSTGRES_PASSWORD: fluxo
+    # Volume com nome: os dados sobrevivem a atualizações do app (um redeploy recria o contêiner;
+    # sem nome, o Docker criaria um volume novo e vazio a cada vez).
+    volumes:
+      - dados-postgres:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U fluxo"]
       interval: 5s
@@ -59,3 +63,6 @@ services:
       - "18080:8080"
       - "18081:8081"
     depends_on: [lancamentos-api, consolidado-api]
+
+volumes:
+  dados-postgres:
